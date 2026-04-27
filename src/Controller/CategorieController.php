@@ -18,25 +18,22 @@ class CategorieController extends AbstractController
         private CategorieService $service,
         private EntityManagerInterface $em
     ) {}
+   #[Route('', methods: ['GET'])]
+   public function index(): JsonResponse
+   {
+    $categories = $this->repo->findAll();
 
-    #[Route('', methods: ['GET'])]
-    public function index(): JsonResponse
-    {
-        return $this->json($this->repo->findAll());
+    $data = [];
+
+    foreach ($categories as $cat) {
+        $data[] = [
+            'id' => $cat->getId(),
+            'nom' => $cat->getNom(),
+            'description' => $cat->getDescription()
+        ];
     }
 
-    #[Route('', methods: ['POST'])]
-    public function create(Request $request): JsonResponse
-    {
-        $data = json_decode($request->getContent(), true);
-
-        $dto = new \stdClass();
-        $dto->nom = $data['nom'] ?? null;
-        $dto->description = $data['description'] ?? null;
-
-        $cat = $this->service->create($dto);
-
-        return $this->json(['id' => $cat->getId()], 201);
+    return $this->json($data);
     }
 
     #[Route('/{id}', methods: ['PUT'])]
