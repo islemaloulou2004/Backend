@@ -15,10 +15,10 @@ use App\Repository\ClientRepository;
 class PanierController extends AbstractController
 {
     public function __construct(
-        private PanierService $panierService,
-        private EntityManagerInterface $em,
-        private ClientRepository $clientRepository
-    ) {}
+    private PanierService $panierService,
+    private EntityManagerInterface $em,
+    private ClientRepository $clientRepository
+   ) {}
 
     // ✅ GET ALL PANIERS
     #[Route('', methods: ['GET'])]
