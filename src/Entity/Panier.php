@@ -33,7 +33,7 @@ class Panier
         $this->lignesCommande = new ArrayCollection();
         $this->dateCreation = new \DateTime();
     }
- 
+
     public function getId(): ?int { return $this->id; }
  
     public function getDateCreation(): ?\DateTimeInterface { return $this->dateCreation; }

@@ -7,132 +7,72 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
+
 #[Route('/api/paniers')]
 class PanierController extends AbstractController
-{#[Route('', methods: ['GET'])]
-public function getAll(): JsonResponse
 {
-    $paniers = $this->panierService->getAll();
-
-    return $this->json($paniers);
-}
-
-public function __construct(
-    private PanierService $panierService
+    public function __construct(
+        private PanierService $panierService
     ) {}
 
+    // ✅ GET ALL
+    #[Route('', methods: ['GET'])]
+    public function getAll(): JsonResponse
+    {
+        return $this->json($this->panierService->getAll());
+    }
+
+    // ✅ CREATE PANIER
+    #[Route('/create', methods: ['POST'])]
+public function create(Request $request): JsonResponse
+{
+    $data = json_decode($request->getContent(), true);
+
+    if (!isset($data['clientId'])) {
+        return $this->json(['error' => 'clientId manquant'], 400);
+    }
+
+    $panier = $this->panierService->create($data['clientId']);
+
+    return $this->json([
+        'success' => true,
+        'panier_id' => $panier->getId()
+    ]);
+}
+
+    // ✅ ajouter PANIER
     #[Route('/ajouter', methods: ['POST'])]
     public function ajouterProduit(Request $request): JsonResponse
     {
-        $data = json_decode($request->getContent(), true);
+    $data = json_decode($request->getContent(), true);
 
-        if (empty($data['panierId']) || empty($data['produitId'])) {
-            return $this->json([
-                'success' => false,
-                'error' => 'Champs manquants'
-            ], 400);
-        }
+    dd($data); // ✅ ici c’est correct
 
-        try {
-            $panier = $this->panierService->ajouterProduit(
-                $data['panierId'],
-                $data['produitId'],
-                $data['quantite'] ?? 1
-            );
-
-            return $this->json([
-                'success' => true,
-                'message' => 'Produit ajouté au panier',
-                'panier_id' => $panier->getId()
-            ]);
-
-        } catch (\Exception $e) {
-            return $this->json([
-                'success' => false,
-                'error' => $e->getMessage()
-            ], 400);
-        }
+    if (empty($data['panierId']) || empty($data['produitId'])) {
+        return $this->json([
+            'success' => false,
+            'error' => 'Champs manquants'
+        ], 400);
     }
 
-    #[Route('/supprimer', methods: ['DELETE'])]
-    public function supprimerProduit(Request $request): JsonResponse
-    {
-        $data = json_decode($request->getContent(), true);
+    try {
+        $panier = $this->panierService->ajouterProduit(
+            $data['panierId'],
+            $data['produitId'],
+            $data['quantite'] ?? 1
+        );
 
-        if (empty($data['panierId']) || empty($data['produitId'])) {
-            return $this->json([
-                'success' => false,
-                'error' => 'Champs manquants'
-            ], 400);
-        }
+        return $this->json([
+            'success' => true,
+            'message' => 'Produit ajouté',
+            'panier_id' => $panier->getId()
+        ]);
 
-        try {
-            $this->panierService->supprimerProduit(
-                $data['panierId'],
-                $data['produitId']
-            );
-
-            return $this->json([
-                'success' => true,
-                'message' => 'Produit supprimé du panier'
-            ]);
-
-        } catch (\Exception $e) {
-            return $this->json([
-                'success' => false,
-                'error' => $e->getMessage()
-            ], 400);
-        }
+    } catch (\Exception $e) {
+        return $this->json([
+            'success' => false,
+            'error' => $e->getMessage()
+        ], 400);
     }
-
-    #[Route('/modifier', methods: ['PUT'])]
-    public function modifierQuantite(Request $request): JsonResponse
-    {
-        $data = json_decode($request->getContent(), true);
-
-        if (empty($data['panierId']) || empty($data['produitId']) || !isset($data['quantite'])) {
-            return $this->json([
-                'success' => false,
-                'error' => 'Champs manquants'
-            ], 400);
-        }
-
-        try {
-            $this->panierService->modifierQuantite(
-                $data['panierId'],
-                $data['produitId'],
-                $data['quantite']
-            );
-
-            return $this->json([
-                'success' => true,
-                'message' => 'Quantité modifiée'
-            ]);
-
-        } catch (\Exception $e) {
-            return $this->json([
-                'success' => false,
-                'error' => $e->getMessage()
-            ], 400);
-        }
-    }
-
-    #[Route('/{id}', methods: ['GET'])]
-    public function getPanier(int $id): JsonResponse
-    {
-        try {
-            $panier = $this->panierService->getPanier($id);
-
-            return $this->json([
-                'success' => true,
-                'data' => $panier
-            ]);
-
-        } catch (\Exception $e) {
-            return $this->json([
-                'success' => false,
-                'error' => $e->getMessage()
-            ], 404);
-        }
-    }
+}
 }
