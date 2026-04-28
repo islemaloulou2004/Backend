@@ -20,16 +20,16 @@ class PanierController extends AbstractController
         private ClientRepository $clientRepository
     ) {}
 
-    // ✅ GET ALL
+    // ✅ GET ALL PANIERS
     #[Route('', methods: ['GET'])]
     public function getAll(): JsonResponse
     {
         return $this->json($this->panierService->getAll());
     }
 
-    // ✅ CREATE PANIER
+    // ✅ CREATE OU GET PANIER (BEST PRACTICE)
     #[Route('', methods: ['POST'])]
-    public function createPanier(Request $request): JsonResponse
+    public function createOrGetPanier(Request $request): JsonResponse
     {
         $data = json_decode($request->getContent(), true);
 
@@ -43,6 +43,18 @@ class PanierController extends AbstractController
             return $this->json(['error' => 'Client introuvable'], 404);
         }
 
+        // 🔥 CHECK EXISTING PANIER
+        $existingPanier = $this->em->getRepository(Panier::class)
+            ->findOneBy(['client' => $client]);
+
+        if ($existingPanier) {
+            return $this->json([
+                'message' => 'Panier existant récupéré',
+                'id' => $existingPanier->getId()
+            ], 200);
+        }
+
+        // ✅ CREATE NEW PANIER
         $panier = new Panier();
         $panier->setClient($client);
 
@@ -55,7 +67,7 @@ class PanierController extends AbstractController
         ], 201);
     }
 
-    // ✅ AJOUT PRODUIT AU PANIER
+    // ✅ AJOUTER PRODUIT AU PANIER
     #[Route('/{id}/produits', methods: ['POST'])]
     public function ajouterProduit(int $id, Request $request): JsonResponse
     {
