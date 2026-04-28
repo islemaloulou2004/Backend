@@ -27,23 +27,27 @@ class PanierController extends AbstractController
         return $this->json($this->panierService->getAll());
     }
 
-    // ✅ CREATE OU GET PANIER (BEST PRACTICE)
+    // ✅ CREATE OU GET PANIER (1 panier par client)
     #[Route('', methods: ['POST'])]
     public function createOrGetPanier(Request $request): JsonResponse
     {
         $data = json_decode($request->getContent(), true);
 
         if (!isset($data['clientId'])) {
-            return $this->json(['error' => 'clientId manquant'], 400);
+            return $this->json([
+                'error' => 'clientId manquant'
+            ], 400);
         }
 
         $client = $this->clientRepository->find($data['clientId']);
 
         if (!$client) {
-            return $this->json(['error' => 'Client introuvable'], 404);
+            return $this->json([
+                'error' => 'Client introuvable'
+            ], 404);
         }
 
-        // 🔥 CHECK EXISTING PANIER
+        // 🔥 Vérifier si panier existe déjà
         $existingPanier = $this->em->getRepository(Panier::class)
             ->findOneBy(['client' => $client]);
 
@@ -54,7 +58,7 @@ class PanierController extends AbstractController
             ], 200);
         }
 
-        // ✅ CREATE NEW PANIER
+        // ✅ Créer nouveau panier
         $panier = new Panier();
         $panier->setClient($client);
 

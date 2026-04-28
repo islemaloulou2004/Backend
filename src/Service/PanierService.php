@@ -16,13 +16,11 @@ class PanierService
         private EntityManagerInterface $em
     ) {}
 
-    // ✅ GET ALL
     public function getAll()
     {
         return $this->panierRepository->findAll();
     }
 
-    // ✅ GET PANIER
     public function getPanier(int $id)
     {
         $panier = $this->panierRepository->find($id);
@@ -34,7 +32,6 @@ class PanierService
         return $panier;
     }
 
-    // ✅ AJOUT PRODUIT
     public function ajouterProduit(int $panierId, int $produitId, int $quantite = 1): Panier
     {
         $panier = $this->panierRepository->find($panierId);
@@ -48,7 +45,6 @@ class PanierService
             throw new \Exception("Produit introuvable");
         }
 
-        // 🔥 vérifier si produit déjà dans panier
         foreach ($panier->getLignes() as $ligne) {
             if ($ligne->getProduit()->getId() === $produitId) {
                 $ligne->setQuantite($ligne->getQuantite() + $quantite);
@@ -57,7 +53,6 @@ class PanierService
             }
         }
 
-        // ✅ sinon créer nouvelle ligne
         $ligne = new LignePanier();
         $ligne->setPanier($panier);
         $ligne->setProduit($produit);
