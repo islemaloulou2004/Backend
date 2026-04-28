@@ -2,17 +2,22 @@
 
 namespace App\Controller;
 
+use App\Entity\Panier;
 use App\Service\PanierService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
+use Doctrine\ORM\EntityManagerInterface;
+use App\Repository\ClientRepository;
 
 #[Route('/api/paniers')]
 class PanierController extends AbstractController
 {
     public function __construct(
-        private PanierService $panierService
+        private PanierService $panierService,
+        private EntityManagerInterface $em,
+        private ClientRepository $clientRepository
     ) {}
 
     // ✅ GET ALL
@@ -23,56 +28,75 @@ class PanierController extends AbstractController
     }
 
     // ✅ CREATE PANIER
-    #[Route('/create', methods: ['POST'])]
-public function create(Request $request): JsonResponse
-{
-    $data = json_decode($request->getContent(), true);
-
-    if (!isset($data['clientId'])) {
-        return $this->json(['error' => 'clientId manquant'], 400);
-    }
-
-    $panier = $this->panierService->create($data['clientId']);
-
-    return $this->json([
-        'success' => true,
-        'panier_id' => $panier->getId()
-    ]);
-}
-
-    // ✅ ajouter PANIER
-    #[Route('/ajouter', methods: ['POST'])]
-    public function ajouterProduit(Request $request): JsonResponse
+    #[Route('', methods: ['POST'])]
+    public function createPanier(Request $request): JsonResponse
     {
-    $data = json_decode($request->getContent(), true);
+        $data = json_decode($request->getContent(), true);
 
-    dd($data); // ✅ ici c’est correct
+        if (!isset($data['clientId'])) {
+            return $this->json(['error' => 'clientId manquant'], 400);
+        }
 
-    if (empty($data['panierId']) || empty($data['produitId'])) {
+        $client = $this->clientRepository->find($data['clientId']);
+
+        if (!$client) {
+            return $this->json(['error' => 'Client introuvable'], 404);
+        }
+
+        $panier = new Panier();
+        $panier->setClient($client);
+
+        $this->em->persist($panier);
+        $this->em->flush();
+
         return $this->json([
-            'success' => false,
-            'error' => 'Champs manquants'
-        ], 400);
+            'message' => 'Panier créé',
+            'id' => $panier->getId()
+        ], 201);
     }
 
-    try {
-        $panier = $this->panierService->ajouterProduit(
-            $data['panierId'],
-            $data['produitId'],
-            $data['quantite'] ?? 1
-        );
+    // ✅ AJOUT PRODUIT AU PANIER
+    #[Route('/{id}/produits', methods: ['POST'])]
+    public function ajouterProduit(int $id, Request $request): JsonResponse
+    {
+        $data = json_decode($request->getContent(), true);
 
-        return $this->json([
-            'success' => true,
-            'message' => 'Produit ajouté',
-            'panier_id' => $panier->getId()
-        ]);
+        if (empty($data['produitId'])) {
+            return $this->json([
+                'error' => 'produitId manquant'
+            ], 400);
+        }
 
-    } catch (\Exception $e) {
-        return $this->json([
-            'success' => false,
-            'error' => $e->getMessage()
-        ], 400);
+        try {
+            $panier = $this->panierService->ajouterProduit(
+                $id,
+                $data['produitId'],
+                $data['quantite'] ?? 1
+            );
+
+            return $this->json([
+                'success' => true,
+                'panier_id' => $panier->getId()
+            ]);
+        } catch (\Exception $e) {
+            return $this->json([
+                'error' => $e->getMessage()
+            ], 400);
+        }
     }
-}
+
+    // ✅ GET PANIER DETAIL
+    #[Route('/{id}', requirements: ['id' => '\d+'], methods: ['GET'])]
+    public function getPanier(int $id): JsonResponse
+    {
+        try {
+            return $this->json(
+                $this->panierService->getPanier($id)
+            );
+        } catch (\Exception $e) {
+            return $this->json([
+                'error' => $e->getMessage()
+            ], 404);
+        }
+    }
 }
