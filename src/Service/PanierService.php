@@ -11,6 +11,10 @@ use Doctrine\ORM\EntityManagerInterface;
 
 class PanierService
 {
+    public function getAll(): array
+   {
+    return $this->panierRepository->findAll();
+   }
     public function __construct(
         private EntityManagerInterface $em,
         private ProduitRepository $produitRepository,
