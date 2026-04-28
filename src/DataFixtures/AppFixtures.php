@@ -33,7 +33,8 @@ class AppFixtures extends Fixture
         $hashedPassword = $this->hasher->hashPassword($client, 'aaa123');
         $client->setPassword($hashedPassword);
 
-        $client->setRoles(['ROLE_USER']);
+        $client->setRoles(['ROLE_USER']); // ✅ correction
+
         $manager->persist($client);
 
         // ========================

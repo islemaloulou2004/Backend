@@ -7,10 +7,17 @@ use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\Routing\Attribute\Route;
-
 #[Route('/api/paniers')]
 class PanierController extends AbstractController
 {
+    #[Route('', methods: ['GET'])]
+    public function getAll(): JsonResponse
+{
+    // à adapter selon ton service ou repo
+    return $this->json([
+        'message' => 'Liste des paniers (à implémenter)'
+    ]);
+    }
     public function __construct(
         private PanierService $panierService
     ) {}
