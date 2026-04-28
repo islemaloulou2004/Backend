@@ -17,7 +17,16 @@ class PanierService
         private PanierRepository $panierRepository,
         private LignePanierRepository $lignePanierRepository
     ) {}
+    public function create(): Panier
+   {
+    $panier = new Panier();
+    $panier->setDateCreation(new \DateTime());
 
+    $this->em->persist($panier);
+    $this->em->flush();
+
+    return $panier;
+    }
     // ✅ 1. Ajouter produit
     public function ajouterProduit(int $panierId, int $produitId, int $quantite = 1): Panier
     {
