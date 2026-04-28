@@ -15,8 +15,6 @@ class Panier
     #[ORM\Column]
     private ?int $id = null;
  
-    #[ORM\Column(type: 'datetime')]
-    private ?\DateTimeInterface $dateCreation = null;
  
     #[ORM\Column(type: 'decimal', precision: 10, scale: 2)]
     private ?string $total = '0.00';
@@ -27,12 +25,13 @@ class Panier
  
     #[ORM\OneToMany(mappedBy: 'panier', targetEntity: LigneCommande::class)]
     private Collection $lignesCommande;
- 
+    #[ORM\Column(type: 'datetime')]
+    private ?\DateTimeInterface $dateCreation = null;
+
     public function __construct()
-    {
-        $this->lignesCommande = new ArrayCollection();
-        $this->dateCreation = new \DateTime();
-    }
+   {
+    $this->dateCreation = new \DateTime(); // ✅ automatique
+}
 
     public function getId(): ?int { return $this->id; }
  

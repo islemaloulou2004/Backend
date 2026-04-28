@@ -4,6 +4,7 @@ namespace App\Service;
 
 use App\Entity\Panier;
 use App\Entity\LignePanier;
+use App\Entity\Client;
 use App\Repository\PanierRepository;
 use App\Repository\ProduitRepository;
 use App\Repository\LignePanierRepository;
@@ -40,28 +41,28 @@ class PanierService
     // ✅ CREATE PANIER
     public function create(int $clientId): Panier
     {
-    $client = $this->clientRepository->find($clientId);
+        $client = $this->clientRepository->find($clientId);
 
-    if (!$client) {
-        throw new \Exception("Client introuvable");
-    }
+        if (!$client) {
+            throw new \Exception("Client introuvable");
+        }
 
-    // ✅ vérifier si panier existe déjà
-    $existingPanier = $this->panierRepository->findOneBy([
-        'client' => $client
-    ]);
+        // vérifier si panier existe déjà
+        $existingPanier = $this->panierRepository->findOneBy([
+            'client' => $client
+        ]);
 
-    if ($existingPanier) {
-        return $existingPanier;
-    }
+        if ($existingPanier) {
+            return $existingPanier;
+        }
 
-    $panier = new Panier();
-    $panier->setClient($client);
+        $panier = new Panier();
+        $panier->setClient($client);
 
-    $this->em->persist($panier);
-    $this->em->flush();
+        $this->em->persist($panier);
+        $this->em->flush();
 
-    return $panier;
+        return $panier;
     }
 
     // ✅ AJOUT PRODUIT
@@ -94,5 +95,43 @@ class PanierService
         $this->em->flush();
 
         return $panier;
+    }
+
+    // ✅ GET PANIER DETAIL
+    public function getPanier(int $panierId): array
+    {
+        $panier = $this->panierRepository->find($panierId);
+
+        if (!$panier) {
+            throw new \Exception("Panier introuvable");
+        }
+
+        $lignes = $this->lignePanierRepository->findBy([
+            'panier' => $panier
+        ]);
+
+        $data = [];
+        $total = 0;
+
+        foreach ($lignes as $ligne) {
+            $produit = $ligne->getProduit();
+
+            $ligneTotal = $ligne->getPrix() * $ligne->getQuantite();
+            $total += $ligneTotal;
+
+            $data[] = [
+                'produit_id' => $produit->getId(),
+                'nom' => $produit->getNom(),
+                'prix' => $ligne->getPrix(),
+                'quantite' => $ligne->getQuantite(),
+                'total' => $ligneTotal
+            ];
+        }
+
+        return [
+            'panier_id' => $panier->getId(),
+            'produits' => $data,
+            'total' => $total
+        ];
     }
 }
