@@ -45,7 +45,7 @@ class PanierService
             throw new \Exception("Produit introuvable");
         }
 
-        foreach ($panier->getLignes() as $ligne) {
+        foreach ($panier->getLignePaniers() as $ligne) {
             if ($ligne->getProduit()->getId() === $produitId) {
                 $ligne->setQuantite($ligne->getQuantite() + $quantite);
                 $this->em->flush();

@@ -12,7 +12,7 @@ use Symfony\Component\Routing\Attribute\Route;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 #[Route('/api/utilisateurs')]
-class UtilisateurController extends AbstractController
+class UtilsateurController extends AbstractController
 {
     public function __construct(
         private UtilisateurRepository $repository,

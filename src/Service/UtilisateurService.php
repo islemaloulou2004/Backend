@@ -2,8 +2,8 @@
 
 namespace App\Service;
 
-use App\Entity\Utilisateur;
 use App\Entity\Client;
+use App\Entity\Utilisateur;
 use App\Repository\UtilisateurRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
@@ -17,35 +17,40 @@ class UtilisateurService
     ) {}
 
     /**
-     * 📝 CREATE CLIENT (héritage)
+     * 📝 CREATE USER + CLIENT
      */
     public function createUser(array $data): Client
     {
         // Vérifier email
-        if ($this->userRepository->findByEmail($data['email'])) {
+        if ($this->userRepository->findOneBy(['email' => $data['email']])) {
             throw new \Exception("Email already exists");
         }
 
-        // 👉 ON CRÉE DIRECTEMENT UN CLIENT
+        // 🔐 1. UTILISATEUR (auth)
+        $user = new Utilisateur();
+        $user->setEmail($data['email']);
+        $user->setNom($data['nom']);
+        $user->setRoles(['ROLE_USER']);
+
+        $hashedPassword = $this->passwordHasher->hashPassword($user, $data['password']);
+        $user->setPassword($hashedPassword);
+
+        // 👤 2. CLIENT (profil)
         $client = new Client();
-
         $client->setNom($data['nom']);
-        $client->setEmail($data['email']);
-        $client->setRole('ROLE_USER');
 
-        // password
-        $hashedPassword = $this->passwordHasher->hashPassword($client, $data['password']);
-        $client->setPassword($hashedPassword);
-
-        // champs spécifiques
-        if (isset($data['prenom'])) {
+        if (!empty($data['prenom'])) {
             $client->setPrenom($data['prenom']);
         }
 
-        if (isset($data['telephone'])) {
+        if (!empty($data['telephone'])) {
             $client->setTelephone($data['telephone']);
         }
 
+        // 🔗 RELATION
+        $client->setUtilisateur($user);
+
+        $this->em->persist($user);
         $this->em->persist($client);
         $this->em->flush();
 
@@ -55,16 +60,17 @@ class UtilisateurService
     /**
      * 👤 GET PROFILE
      */
-    public function getProfile(Utilisateur $user): array
+    public function getProfile(Client $client): array
     {
+        $user = $client->getUtilisateur();
+
         return [
-            'id' => $user->getId(),
+            'id' => $client->getId(),
             'email' => $user->getEmail(),
             'roles' => $user->getRoles(),
-
-            // si c’est un Client
-            'prenom' => $user instanceof Client ? $user->getPrenom() : null,
-            'telephone' => $user instanceof Client ? $user->getTelephone() : null
+            'nom' => $client->getNom(),
+            'prenom' => $client->getPrenom(),
+            'telephone' => $client->getTelephone(),
         ];
     }
 
@@ -73,14 +79,17 @@ class UtilisateurService
      */
     public function findByEmail(string $email): ?Utilisateur
     {
-        return $this->userRepository->findByEmail($email);
+        return $this->userRepository->findOneBy(['email' => $email]);
     }
 
     /**
      * 🗑️ DELETE USER
      */
-    public function deleteUser(Utilisateur $user): void
+    public function deleteUser(Client $client): void
     {
+        $user = $client->getUtilisateur();
+
+        $this->em->remove($client);
         $this->em->remove($user);
         $this->em->flush();
     }

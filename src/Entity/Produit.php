@@ -4,42 +4,70 @@ namespace App\Entity;
 
 use App\Repository\ProduitRepository;
 use Doctrine\ORM\Mapping as ORM;
+use ApiPlatform\Metadata\ApiResource;
+use Symfony\Component\Serializer\Annotation\Groups;
 
 #[ORM\Entity(repositoryClass: ProduitRepository::class)]
+#[ApiResource(
+    normalizationContext: ['groups' => ['produit:read']],
+    denormalizationContext: ['groups' => ['produit:write']]
+)]
 class Produit
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
+    #[Groups(['produit:read'])]
     private ?int $id = null;
 
     #[ORM\Column(length: 255)]
+    #[Groups(['produit:read', 'produit:write'])]
     private ?string $nom = null;
 
     #[ORM\Column(type: 'text')]
+    #[Groups(['produit:read', 'produit:write'])]
     private ?string $description = null;
 
-    // ✔️ corrigé (float)
     #[ORM\Column(type: 'float')]
+    #[Groups(['produit:read', 'produit:write'])]
     private ?float $prix = null;
 
     #[ORM\Column]
+    #[Groups(['produit:read', 'produit:write'])]
     private ?int $stock = null;
 
     #[ORM\Column(length: 255, nullable: true)]
+    #[Groups(['produit:read', 'produit:write'])]
     private ?string $imageUrl = null;
 
-    // ✔️ corrigé (float)
     #[ORM\Column(type: 'float', nullable: true)]
+    #[Groups(['produit:read', 'produit:write'])]
     private ?float $tauxPromotion = null;
 
-    #[ORM\Column(length: 100)]
-    private ?string $typeProduit = null;
+    // ✅ TYPE (solaire / optique)
+    #[ORM\Column(length: 20, options: ['default' => 'solaire'])]
+    #[Groups(['produit:read', 'produit:write'])]
+    private ?string $type = 'solaire';
 
-    // ✔️ relation OK
+    // ✅ GENRE (homme / femme / mixte)
+    #[ORM\Column(length: 20, options: ['default' => 'mixte'])]
+    #[Groups(['produit:read', 'produit:write'])]
+    private ?string $genre = 'mixte';
+
     #[ORM\ManyToOne(targetEntity: Categorie::class, inversedBy: 'produits')]
     #[ORM\JoinColumn(nullable: false)]
+    #[Groups(['produit:read', 'produit:write'])]
     private ?Categorie $categorie = null;
+
+    // ✅ STATUS
+    #[ORM\Column(type: 'boolean', options: ['default' => true])]
+    #[Groups(['produit:read', 'produit:write'])]
+    private ?bool $status = true;
+
+    // ✅ MARQUE
+    #[ORM\Column(length: 255, nullable: true)]
+    #[Groups(['produit:read', 'produit:write'])]
+    private ?string $marque = null;
 
     // =========================
     // GETTERS / SETTERS
@@ -116,14 +144,27 @@ class Produit
         return $this;
     }
 
-    public function getTypeProduit(): ?string
+    // ✅ TYPE
+    public function getType(): ?string
     {
-        return $this->typeProduit;
+        return $this->type;
     }
 
-    public function setTypeProduit(string $typeProduit): static
+    public function setType(string $type): static
     {
-        $this->typeProduit = $typeProduit;
+        $this->type = $type;
+        return $this;
+    }
+
+    // ✅ GENRE
+    public function getGenre(): ?string
+    {
+        return $this->genre;
+    }
+
+    public function setGenre(string $genre): static
+    {
+        $this->genre = $genre;
         return $this;
     }
 
@@ -138,19 +179,27 @@ class Produit
         return $this;
     }
 
-    // =========================
-    // MÉTHODES MÉTIER (propres)
-    // =========================
-
-    public function modifierStock(int $stock): self
+    // ✅ STATUS (corrigé)
+    public function getStatus(): ?bool
     {
-        $this->stock = $stock;
+        return $this->status;
+    }
+
+    public function setStatus(bool $status): static
+    {
+        $this->status = $status;
         return $this;
     }
 
-    public function appliquerPromotion(?float $taux): self
+    // ✅ MARQUE
+    public function getMarque(): ?string
     {
-        $this->tauxPromotion = $taux;
+        return $this->marque;
+    }
+
+    public function setMarque(?string $marque): static
+    {
+        $this->marque = $marque;
         return $this;
     }
 }

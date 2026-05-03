@@ -3,6 +3,7 @@
 namespace App\DataFixtures;
 
 use App\Entity\Client;
+use App\Entity\Utilisateur;
 use App\Entity\Categorie;
 use App\Entity\Produit;
 use App\Entity\Commande;
@@ -13,7 +14,7 @@ use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 class AppFixtures extends Fixture
 {
-    private $hasher;
+    private UserPasswordHasherInterface $hasher;
 
     public function __construct(UserPasswordHasherInterface $hasher)
     {
@@ -23,22 +24,30 @@ class AppFixtures extends Fixture
     public function load(ObjectManager $manager): void
     {
         // ========================
-        // 🔥 CLIENT
+        // 🔐 UTILISATEUR
+        // ========================
+        $user = new Utilisateur();
+        $user->setEmail('user@test.com');
+        $user->setNom('Test');
+        $user->setRoles(['ROLE_USER']);
+
+        $password = $this->hasher->hashPassword($user, 'user123');
+        $user->setPassword($password);
+
+        $manager->persist($user);
+
+        // ========================
+        // 👤 CLIENT (profil)
         // ========================
         $client = new Client();
-        $client->setEmail('aaa@aaa.com');
         $client->setNom('Test');
         $client->setPrenom('User');
-
-        $hashedPassword = $this->hasher->hashPassword($client, 'aaa123');
-        $client->setPassword($hashedPassword);
-
-        $client->setRoles(['ROLE_USER']); // ✅ correction
+        $client->setUtilisateur($user); // 🔗 relation
 
         $manager->persist($client);
 
         // ========================
-        // 🔥 CATEGORIES
+        // 🏷️ CATEGORIES
         // ========================
         $optique = new Categorie();
         $optique->setNom('Lunettes optiques');
@@ -51,7 +60,7 @@ class AppFixtures extends Fixture
         $manager->persist($solaire);
 
         // ========================
-        // 🔥 PRODUITS
+        // 👓 PRODUITS
         // ========================
         $p1 = new Produit();
         $p1->setNom('Monture Classique');
@@ -60,55 +69,45 @@ class AppFixtures extends Fixture
         $p1->setStock(50);
         $p1->setTypeProduit('optique');
         $p1->setCategorie($optique);
-        $p1->setImageUrl('https://example.com/1.jpg');
-        $p1->setTauxPromotion(0);
         $manager->persist($p1);
 
         $p2 = new Produit();
         $p2->setNom('RayBan Aviator');
-        $p2->setDescription('Lunettes solaires');
+        $p2->setDescription('Lunettes de soleil stylées');
         $p2->setPrix(200);
         $p2->setStock(20);
         $p2->setTypeProduit('solaire');
         $p2->setCategorie($solaire);
-        $p2->setImageUrl('https://example.com/2.jpg');
-        $p2->setTauxPromotion(10);
         $manager->persist($p2);
 
         // ========================
-        // 🔥 COMMANDE
+        // 🧾 COMMANDE
         // ========================
         $commande = new Commande();
-
-        // ⚠️ PAS setDate() → déjà auto dans __construct
-        // $commande->setDateCommande(new \DateTime()); ❌ inutile
-
+        $commande->setClient($client);
         $commande->setStatutCommande('en_cours');
         $commande->setTypeCommande('standard');
-
-        // ✔ CORRECTION ICI
-        $commande->setClient($client);
 
         $manager->persist($commande);
 
         // ========================
-        // 🔥 LIGNE COMMANDE
+        // 📦 LIGNE COMMANDE
         // ========================
         $ligne = new LigneCommande();
+        $ligne->setCommande($commande);
         $ligne->setProduit($p1);
         $ligne->setQuantite(2);
         $ligne->setPrix(120);
-        $ligne->setCommande($commande);
 
         $manager->persist($ligne);
 
         // ========================
-        // 🔥 CALCUL TOTAL
+        // 💰 TOTAL
         // ========================
         $commande->calculerTotal();
 
         // ========================
-        // 🔥 SAVE
+        // 💾 SAVE
         // ========================
         $manager->flush();
     }

@@ -14,7 +14,7 @@ class LignePanier
     private ?int $id = null;
 
     // 🔹 RELATION PANIER
-    #[ORM\ManyToOne(targetEntity: Panier::class, inversedBy: 'lignes')]
+    #[ORM\ManyToOne(targetEntity: Panier::class, inversedBy: 'lignePaniers')]
     #[ORM\JoinColumn(nullable: false)]
     private ?Panier $panier = null;
 

@@ -21,37 +21,87 @@ class Utilisateur implements UserInterface, PasswordAuthenticatedUserInterface
     #[ORM\Column(length: 255, unique: true)]
     private ?string $email = null;
 
-    #[ORM\Column(length: 255)]
+    #[ORM\Column]
     private ?string $password = null;
 
-    #[ORM\Column(length: 50)]
-    private ?string $role = 'ROLE_USER';
+    #[ORM\Column(type: 'json')]
+    private array $roles = [];
 
-    // ===== GETTERS / SETTERS =====
+    // =========================
+    // GETTERS / SETTERS
+    // =========================
 
-    public function getId(): ?int { return $this->id; }
-
-    public function getNom(): ?string { return $this->nom; }
-    public function setNom(string $nom): static { $this->nom = $nom; return $this; }
-
-    public function getEmail(): ?string { return $this->email; }
-    public function setEmail(string $email): static { $this->email = $email; return $this; }
-
-    public function getPassword(): ?string { return $this->password; }
-    public function setPassword(string $password): static { $this->password = $password; return $this; }
-
-    public function getRole(): ?string { return $this->role; }
-    public function setRole(string $role): static { $this->role = $role; return $this; }
-
-    public function getRoles(): array
+    public function getId(): ?int
     {
-        return [$this->role];
+        return $this->id;
     }
 
-    public function eraseCredentials(): void {}
+    public function getNom(): ?string
+    {
+        return $this->nom;
+    }
+
+    public function setNom(string $nom): static
+    {
+        $this->nom = $nom;
+        return $this;
+    }
+
+    public function getEmail(): ?string
+    {
+        return $this->email;
+    }
+
+    public function setEmail(string $email): static
+    {
+        $this->email = $email;
+        return $this;
+    }
+
+    // 🔐 PASSWORD (corrigé)
+    public function getPassword(): string
+    {
+        return $this->password ?? '';
+    }
+
+    public function setPassword(string $password): static
+    {
+        $this->password = $password;
+        return $this;
+    }
+
+    // 🔐 ROLES (corrigé et sécurisé)
+    public function getRoles(): array
+    {
+        $roles = $this->roles;
+
+        // garantit ROLE_USER
+        $roles[] = 'ROLE_USER';
+
+        return array_unique($roles);
+    }
+
+    public function setRoles(array $roles): static
+    {
+        // évite tableau vide
+        $this->roles = empty($roles) ? ['ROLE_USER'] : $roles;
+
+        return $this;
+    }
+
+    public function eraseCredentials(): void
+    {
+        // rien pour l’instant
+    }
 
     public function getUserIdentifier(): string
     {
         return (string) $this->email;
+    }
+
+    // ✅ optionnel (utile debug)
+    public function __toString(): string
+    {
+        return $this->email ?? '';
     }
 }

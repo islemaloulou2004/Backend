@@ -13,30 +13,21 @@ class ClientRepository extends ServiceEntityRepository
         parent::__construct($registry, Client::class);
     }
 
-    public function save(Client $entity, bool $flush = false): void
+    public function findClients()
     {
-        $this->getEntityManager()->persist($entity);
+        $users = $this->findAll();
 
-        if ($flush) {
-            $this->getEntityManager()->flush();
-        }
+        return array_filter($users, function ($user) {
+            return !in_array('ROLE_ADMIN', $user->getRoles());
+        });
     }
 
-    public function remove(Client $entity, bool $flush = false): void
+    public function findAdmins()
     {
-        $this->getEntityManager()->remove($entity);
+        $users = $this->findAll();
 
-        if ($flush) {
-            $this->getEntityManager()->flush();
-        }
-    }
-
-    public function findByEmail(string $email): ?Client
-    {
-        return $this->createQueryBuilder('c')
-            ->andWhere('c.email = :email')
-            ->setParameter('email', $email)
-            ->getQuery()
-            ->getOneOrNullResult();
+        return array_filter($users, function ($user) {
+            return in_array('ROLE_ADMIN', $user->getRoles());
+        });
     }
 }

@@ -20,28 +20,21 @@ class ProduitController extends AbstractController
         private EntityManagerInterface $em
     ) {}
 
-    // 🔥 LISTE
+    // ✅ LISTE
     #[Route('', methods: ['GET'])]
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $produits = $this->produitRepository->findAll();
 
         $data = [];
-
         foreach ($produits as $p) {
-            $data[] = [
-                'id' => $p->getId(),
-                'nom' => $p->getNom(),
-                'prix' => $p->getPrix(),
-                'stock' => $p->getStock(),
-                'categorie' => $p->getCategorie()?->getId()
-            ];
+            $data[] = $this->formatProduit($p);
         }
 
         return new JsonResponse($data);
     }
 
-    // 🔥 SHOW
+    // ✅ SHOW
     #[Route('/{id}', methods: ['GET'])]
     public function show(int $id): JsonResponse
     {
@@ -51,37 +44,38 @@ class ProduitController extends AbstractController
             return new JsonResponse(['erreur' => 'Produit introuvable'], 404);
         }
 
-        return new JsonResponse([
-            'id' => $produit->getId(),
-            'nom' => $produit->getNom(),
-            'prix' => $produit->getPrix(),
-            'stock' => $produit->getStock(),
-            'categorie' => $produit->getCategorie()?->getId()
-        ]);
+        return new JsonResponse($this->formatProduit($produit));
     }
 
-    // 🔥 CREATE
+    // ✅ CREATE
     #[Route('', methods: ['POST'])]
     public function create(Request $request): JsonResponse
     {
         $data = json_decode($request->getContent(), true);
 
-        if (!isset($data['nom'], $data['prix'], $data['categorie'])) {
+        if (!isset($data['nom'], $data['prix'], $data['categorieId'])) {
             return new JsonResponse(['erreur' => 'Champs obligatoires manquants'], 400);
         }
 
-        $categorie = $this->categorieRepository->find($data['categorie']);
-
+        $categorie = $this->categorieRepository->find($data['categorieId']);
         if (!$categorie) {
-            return new JsonResponse(['erreur' => 'Categorie introuvable'], 404);
+            return new JsonResponse(['erreur' => 'Catégorie introuvable'], 404);
         }
 
         $produit = new Produit();
         $produit->setNom($data['nom']);
         $produit->setPrix($data['prix']);
         $produit->setStock($data['stock'] ?? 0);
-        $produit->setDescription($data['description'] ?? null);
-        $produit->setTypeProduit($data['typeProduit'] ?? 'simple');
+        $produit->setDescription($data['description'] ?? '');
+
+        // ✅ NOUVEAUX CHAMPS
+        $produit->setType($data['type'] ?? 'solaire');
+        $produit->setGenre($data['genre'] ?? 'mixte');
+        $produit->setMarque($data['marque'] ?? null);
+        $produit->setStatus($data['status'] ?? true);
+
+        $produit->setImageUrl($data['imageUrl'] ?? null);
+        $produit->setTauxPromotion($data['tauxPromotion'] ?? null);
         $produit->setCategorie($categorie);
 
         $this->em->persist($produit);
@@ -89,11 +83,11 @@ class ProduitController extends AbstractController
 
         return new JsonResponse([
             'message' => 'Produit créé',
-            'id' => $produit->getId()
+            'produit' => $this->formatProduit($produit)
         ], 201);
     }
 
-    // 🔥 UPDATE
+    // ✅ UPDATE
     #[Route('/{id}', methods: ['PUT'])]
     public function update(int $id, Request $request): JsonResponse
     {
@@ -105,16 +99,36 @@ class ProduitController extends AbstractController
 
         $data = json_decode($request->getContent(), true);
 
-        if (isset($data['nom'])) $produit->setNom($data['nom']);
-        if (isset($data['prix'])) $produit->setPrix($data['prix']);
-        if (isset($data['stock'])) $produit->setStock($data['stock']);
+        if (isset($data['nom']))           $produit->setNom($data['nom']);
+        if (isset($data['prix']))          $produit->setPrix($data['prix']);
+        if (isset($data['stock']))         $produit->setStock($data['stock']);
+        if (isset($data['description']))   $produit->setDescription($data['description']);
+
+        // ✅ NOUVEAUX CHAMPS
+        if (isset($data['type']))   $produit->setType($data['type']);
+        if (isset($data['genre']))  $produit->setGenre($data['genre']);
+        if (isset($data['marque'])) $produit->setMarque($data['marque']);
+        if (isset($data['status'])) $produit->setStatus($data['status']);
+
+        if (isset($data['imageUrl']))      $produit->setImageUrl($data['imageUrl']);
+        if (isset($data['tauxPromotion'])) $produit->setTauxPromotion($data['tauxPromotion']);
+
+        if (isset($data['categorieId'])) {
+            $categorie = $this->categorieRepository->find($data['categorieId']);
+            if ($categorie) {
+                $produit->setCategorie($categorie);
+            }
+        }
 
         $this->em->flush();
 
-        return new JsonResponse(['message' => 'Produit modifié']);
+        return new JsonResponse([
+            'message' => 'Produit modifié',
+            'produit' => $this->formatProduit($produit)
+        ]);
     }
 
-    // 🔥 DELETE
+    // ✅ DELETE
     #[Route('/{id}', methods: ['DELETE'])]
     public function delete(int $id): JsonResponse
     {
@@ -128,5 +142,30 @@ class ProduitController extends AbstractController
         $this->em->flush();
 
         return new JsonResponse(['message' => 'Produit supprimé']);
+    }
+
+    // ✅ FORMAT PRODUIT
+    private function formatProduit(Produit $p): array
+    {
+        return [
+            'id'            => $p->getId(),
+            'nom'           => $p->getNom(),
+            'description'   => $p->getDescription(),
+            'prix'          => $p->getPrix(),
+            'stock'         => $p->getStock(),
+            'imageUrl'      => $p->getImageUrl(),
+            'tauxPromotion' => $p->getTauxPromotion(),
+
+            // ✅ NOUVEAUX
+            'type'          => $p->getType(),
+            'genre'         => $p->getGenre(),
+            'marque'        => $p->getMarque(),
+            'status'        => $p->getStatus(),
+
+            'categorie' => $p->getCategorie() ? [
+                'id'  => $p->getCategorie()->getId(),
+                'nom' => $p->getCategorie()->getNom(),
+            ] : null,
+        ];
     }
 }

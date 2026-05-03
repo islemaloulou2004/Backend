@@ -3,8 +3,9 @@
 namespace App\Controller;
 
 use App\Entity\Commande;
+use App\Entity\LigneCommande;
 use App\Repository\CommandeRepository;
-use App\Repository\ClientRepository;
+use App\Repository\PanierRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -16,7 +17,6 @@ class CommandeController extends AbstractController
 {
     public function __construct(
         private CommandeRepository $commandeRepository,
-        private ClientRepository $clientRepository,
         private EntityManagerInterface $em
     ) {}
 
@@ -56,70 +56,62 @@ class CommandeController extends AbstractController
         ]);
     }
 
-    // ✅ CREATE
+    // ✅ CREATE (panier ➜ commande)
     #[Route('', methods: ['POST'])]
-    public function create(Request $request): JsonResponse
-    {
+    public function create(
+        Request $request,
+        PanierRepository $panierRepository
+    ): JsonResponse {
+
         $data = json_decode($request->getContent(), true);
 
-        if (!isset($data['client'])) {
-            return $this->json(['error' => 'client required'], 400);
+        if (!isset($data['panierId'])) {
+            return $this->json(['error' => 'panierId required'], 400);
         }
 
-        $client = $this->clientRepository->find($data['client']);
+        $panier = $panierRepository->find($data['panierId']);
 
-        if (!$client) {
-            return $this->json(['error' => 'Client not found'], 404);
+        if (!$panier) {
+            return $this->json(['error' => 'Panier not found'], 404);
         }
 
+        if ($panier->getLignePaniers()->isEmpty()) {
+            return $this->json(['error' => 'Panier vide'], 400);
+        }
+
+        // 🔥 créer commande
         $commande = new Commande();
-        $commande->setClient($client);
-        $commande->setStatutCommande('en_attente');
+        $commande->setClient($panier->getClient());
+        $commande->setStatutCommande('en_cours');
+        $commande->setMontantTotal($panier->getTotal());
 
         $this->em->persist($commande);
-        $this->em->flush();
 
-        return $this->json(['id' => $commande->getId()], 201);
-    }
+        // 🔥 copier lignes panier ➜ commande
+        foreach ($panier->getLignePaniers() as $lignePanier) {
 
-    // ✅ UPDATE
-    #[Route('/{id}', methods: ['PUT'])]
-    public function update(int $id, Request $request): JsonResponse
-    {
-        $c = $this->commandeRepository->find($id);
+            $ligneCommande = new LigneCommande();
+            $ligneCommande->setCommande($commande);
+            $ligneCommande->setProduit($lignePanier->getProduit());
+            $ligneCommande->setQuantite($lignePanier->getQuantite());
+            $ligneCommande->setPrix($lignePanier->getProduit()->getPrix());
 
-        if (!$c) {
-            return $this->json(['error' => 'Commande not found'], 404);
+            $this->em->persist($ligneCommande);
         }
 
-        $data = json_decode($request->getContent(), true);
-
-        if (isset($data['statutCommande'])) {
-            $c->setStatutCommande($data['statutCommande']);
-        }
+        // 🔥 vider panier
+        $panier->viderPanier();
 
         $this->em->flush();
 
-        return $this->json(['message' => 'updated']);
+        return $this->json([
+            'message' => 'Commande créée',
+            'id' => $commande->getId(),
+            'total' => $commande->getMontantTotal()
+        ], 201);
     }
 
-    // ✅ DELETE
-    #[Route('/{id}', methods: ['DELETE'])]
-    public function delete(int $id): JsonResponse
-    {
-        $c = $this->commandeRepository->find($id);
-
-        if (!$c) {
-            return $this->json(['error' => 'Commande not found'], 404);
-        }
-
-        $this->em->remove($c);
-        $this->em->flush();
-
-        return $this->json(['message' => 'deleted']);
-    }
-
-    // 🔥 DETAILS (IMPORTANT)
+    // ✅ DETAILS (IMPORTANT)
     #[Route('/{id}/details', methods: ['GET'])]
     public function details(int $id): JsonResponse
     {
@@ -137,7 +129,7 @@ class CommandeController extends AbstractController
             $lignes[] = [
                 'id' => $ligne->getId(),
                 'produit_id' => $produit?->getId(),
-                'produit_nom' => method_exists($produit, 'getNom') ? $produit->getNom() : null,
+                'produit_nom' => $produit?->getNom(),
                 'quantite' => $ligne->getQuantite(),
                 'prix' => $ligne->getPrix(),
                 'total' => $ligne->getQuantite() * $ligne->getPrix()

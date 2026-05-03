@@ -4,125 +4,48 @@ namespace App\Entity;
 
 use App\Repository\ClientRepository;
 use Doctrine\ORM\Mapping as ORM;
-use Symfony\Component\Security\Core\User\UserInterface;
-use Symfony\Component\Security\Core\User\PasswordAuthenticatedUserInterface;
 
 #[ORM\Entity(repositoryClass: ClientRepository::class)]
-class Client implements UserInterface, PasswordAuthenticatedUserInterface
+class Client
 {
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
     private ?int $id = null;
 
-    #[ORM\Column(length: 180, unique: true)]
-    private ?string $email = null;
-
-    #[ORM\Column]
-    private ?string $password = null;
-
-    // 🔥 FIX PRINCIPAL ICI
-    #[ORM\Column(type: 'json')]
-    private array $roles = ['ROLE_USER'];
-
-    #[ORM\Column(length: 255, nullable: true)]
+    #[ORM\Column(length: 255)]
     private ?string $nom = null;
-
-    #[ORM\Column(length: 20, nullable: true)]
-    private ?string $telephone = null;
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $prenom = null;
 
-    // =========================
-    // GETTERS / SETTERS
-    // =========================
+    #[ORM\Column(length: 20, nullable: true)]
+    private ?string $telephone = null;
 
-    public function getId(): ?int
+    // 🔗 RELATION AVEC UTILISATEUR
+    #[ORM\OneToOne(targetEntity: Utilisateur::class, cascade: ['persist', 'remove'])]
+    #[ORM\JoinColumn(nullable: false)]
+    private ?Utilisateur $utilisateur = null;
+
+    public function getId(): ?int { return $this->id; }
+
+    public function getNom(): ?string { return $this->nom; }
+    public function setNom(string $nom): static { $this->nom = $nom; return $this; }
+
+    public function getPrenom(): ?string { return $this->prenom; }
+    public function setPrenom(?string $prenom): static { $this->prenom = $prenom; return $this; }
+
+    public function getTelephone(): ?string { return $this->telephone; }
+    public function setTelephone(?string $telephone): static { $this->telephone = $telephone; return $this; }
+
+    public function getUtilisateur(): ?Utilisateur
     {
-        return $this->id;
+        return $this->utilisateur;
     }
 
-    public function getEmail(): ?string
+    public function setUtilisateur(Utilisateur $utilisateur): static
     {
-        return $this->email;
-    }
-
-    public function setEmail(string $email): static
-    {
-        $this->email = $email;
+        $this->utilisateur = $utilisateur;
         return $this;
-    }
-
-    public function getUserIdentifier(): string
-    {
-        return $this->email ?? '';
-    }
-
-    public function getPassword(): string
-    {
-        return $this->password ?? '';
-    }
-
-    public function setPassword(string $password): static
-    {
-        $this->password = $password;
-        return $this;
-    }
-
-    // 🔥 Sécurisé
-    public function getRoles(): array
-    {
-        $roles = $this->roles;
-
-        if (!in_array('ROLE_USER', $roles)) {
-            $roles[] = 'ROLE_USER';
-        }
-
-        return array_unique($roles);
-    }
-
-    public function setRoles(array $roles): static
-    {
-        $this->roles = $roles ?: ['ROLE_USER']; // 🔥 empêche tableau vide
-        return $this;
-    }
-
-    public function getNom(): ?string
-    {
-        return $this->nom;
-    }
-
-    public function setNom(?string $nom): static
-    {
-        $this->nom = $nom;
-        return $this;
-    }
-
-    public function getTelephone(): ?string
-    {
-        return $this->telephone;
-    }
-
-    public function setTelephone(?string $telephone): static
-    {
-        $this->telephone = $telephone;
-        return $this;
-    }
-
-    public function getPrenom(): ?string
-    {
-        return $this->prenom;
-    }
-
-    public function setPrenom(?string $prenom): static
-    {
-        $this->prenom = $prenom;
-        return $this;
-    }
-
-    public function eraseCredentials(): void
-    {
-        // rien ici
     }
 }

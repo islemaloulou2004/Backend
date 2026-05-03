@@ -2,8 +2,8 @@
 
 namespace App\Controller;
 
-use App\Entity\Client;
-use App\Repository\ClientRepository;
+use App\Entity\Utilisateur;
+use App\Repository\UtilisateurRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
@@ -18,7 +18,7 @@ class AuthController extends AbstractController
         Request $request,
         EntityManagerInterface $em,
         UserPasswordHasherInterface $passwordHasher,
-        ClientRepository $clientRepository
+        UtilisateurRepository $utilisateurRepository
     ): JsonResponse {
         $data = json_decode($request->getContent(), true);
 
@@ -33,24 +33,23 @@ class AuthController extends AbstractController
         }
 
         // vérifier si existe déjà
-        if ($clientRepository->findOneBy(['email' => $data['email']])) {
+        if ($utilisateurRepository->findOneBy(['email' => $data['email']])) {
             return new JsonResponse([
                 'error' => 'Email déjà utilisé'
             ], 400);
         }
 
-        // créer user
-        $client = new Client();
-        $client->setEmail($data['email']);
-        $client->setNom($data['nom'] ?? null);
-        $client->setPrenom($data['prenom'] ?? null);
-        $client->setTelephone($data['telephone'] ?? null);
+        // créer utilisateur
+        $utilisateur = new Utilisateur();
+        $utilisateur->setEmail($data['email']);
+        $utilisateur->setNom($data['nom'] ?? 'User');
+        $utilisateur->setRoles(['ROLE_USER']);
 
         // hash password
-        $hashedPassword = $passwordHasher->hashPassword($client, $data['password']);
-        $client->setPassword($hashedPassword);
+        $hashedPassword = $passwordHasher->hashPassword($utilisateur, $data['password']);
+        $utilisateur->setPassword($hashedPassword);
 
-        $em->persist($client);
+        $em->persist($utilisateur);
         $em->flush();
 
         return new JsonResponse([
@@ -60,13 +59,45 @@ class AuthController extends AbstractController
     }
 
     #[Route('/api/login', name: 'api_login', methods: ['POST'])]
-    public function login(): JsonResponse
-    {
-        // ⚠️ Symfony gère automatiquement le login via security.yaml
-        // Ici juste un message test
+    public function login(
+        Request $request,
+        UtilisateurRepository $utilisateurRepository,
+        UserPasswordHasherInterface $passwordHasher
+    ): JsonResponse {
+        $data = json_decode($request->getContent(), true);
+
+        // validation
+        if (empty($data['email']) || empty($data['password'])) {
+            return new JsonResponse(['error' => 'Email et mot de passe requis'], 400);
+        }
+
+        // trouver utilisateur
+        $user = $utilisateurRepository->findOneBy(['email' => $data['email']]);
+        
+        if (!$user) {
+            return new JsonResponse(['error' => 'Invalid credentials.'], 401);
+        }
+
+        // vérifier mot de passe
+        if (!$passwordHasher->isPasswordValid($user, $data['password'])) {
+            return new JsonResponse(['error' => 'Invalid credentials.'], 401);
+        }
+
+        // générer token simple (pour test)
+        $token = base64_encode(json_encode([
+            'user_id' => $user->getId(),
+            'email' => $user->getEmail(),
+            'exp' => time() + 3600 // expire dans 1h
+        ]));
 
         return new JsonResponse([
-            'message' => 'Login route (gérée par Symfony Security)'
+            'success' => true,
+            'token' => $token,
+            'user' => [
+                'id' => $user->getId(),
+                'email' => $user->getEmail(),
+                'nom' => $user->getNom()
+            ]
         ]);
     }
 
