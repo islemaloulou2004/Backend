@@ -11,17 +11,19 @@ class CategorieService
         private EntityManagerInterface $em
     ) {}
 
-    public function create($dto): Categorie
+    public function create(object $dto): Categorie
     {
+        // ✅ Validation propre
         if (empty($dto->nom)) {
-            throw new \Exception("Nom obligatoire");
+            throw new \InvalidArgumentException("Nom obligatoire");
         }
 
         $cat = new Categorie();
-        $cat->setNom($dto->nom);
+        $cat->setNom(trim($dto->nom));
 
+        // ✅ Correction nom méthode (camelCase)
         if (!empty($dto->description)) {
-            $cat->setdescription($dto->description);
+            $cat->setDescription(trim($dto->description));
         }
 
         $this->em->persist($cat);

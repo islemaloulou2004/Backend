@@ -1,16 +1,65 @@
 nelmio_cors:
+
     defaults:
+
         allow_credentials: true
-        allow_origin: ['*']
-        allow_headers: ['*']
-        allow_methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH']
+
+        allow_origin:
+            - 'http://localhost:4200'
+            - 'http://localhost:4201'
+            - 'http://localhost:4300'
+            - 'http://127.0.0.1:4200'
+            - 'http://127.0.0.1:4201'
+            - 'http://127.0.0.1:4300'
+
+        allow_headers:
+            - 'Content-Type'
+            - 'Authorization'
+            - 'X-Requested-With'
+            - 'Accept'
+            - 'Origin'
+
+        allow_methods:
+            - 'GET'
+            - 'POST'
+            - 'PUT'
+            - 'DELETE'
+            - 'OPTIONS'
+            - 'PATCH'
+
+        expose_headers:
+            - 'Link'
+
         max_age: 3600
-        expose_headers: []
 
     paths:
+
         '^/api/':
-            allow_credentials: true
-            allow_origin: ['http://localhost:4200', 'http://localhost:57692']
-            allow_headers: ['*']
-            allow_methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH']
+
+            allow_origin:
+                - 'http://localhost:4200'
+                - 'http://localhost:4201'
+                - 'http://localhost:4300'
+                - 'http://127.0.0.1:4200'
+                - 'http://127.0.0.1:4201'
+                - 'http://127.0.0.1:4300'
+
+            allow_headers:
+                - 'Content-Type'
+                - 'Authorization'
+                - 'X-Requested-With'
+                - 'Accept'
+                - 'Origin'
+
+            allow_methods:
+                - 'GET'
+                - 'POST'
+                - 'PUT'
+                - 'DELETE'
+                - 'OPTIONS'
+                - 'PATCH'
+
+            expose_headers:
+                - 'Link'
+
             max_age: 3600

@@ -1,34 +1,190 @@
 security:
 
+    # =====================================
+    # PASSWORD HASHER
+    # =====================================
+
     password_hashers:
+
         App\Entity\Utilisateur:
             algorithm: auto
 
+    # =====================================
+    # PROVIDER
+    # =====================================
+
     providers:
+
         app_user_provider:
+
             entity:
+
                 class: App\Entity\Utilisateur
+
                 property: email
 
+    # =====================================
+    # FIREWALLS
+    # =====================================
+
     firewalls:
+
+        # DEV
         dev:
+
             pattern: ^/(_(profiler|wdt)|css|images|js)/
+
             security: false
 
-        api:
-            pattern: ^/api
+        # =====================================
+        # LOGIN FIREWALL
+        # =====================================
+
+        login:
+
+            pattern: ^/api/login
+
             stateless: true
+
             provider: app_user_provider
 
+            json_login:
+
+                check_path: /api/login
+
+                username_path: email
+
+                password_path: password
+
+                success_handler: lexik_jwt_authentication.handler.authentication_success
+
+                failure_handler: lexik_jwt_authentication.handler.authentication_failure
+
+        # =====================================
+        # COMMANDES PUBLIC FIREWALL
+        # =====================================
+
+        commandes:
+
+            pattern: ^/api/commandes
+
+            stateless: true
+
+            provider: app_user_provider
+
+            security: false
+
+        # =====================================
+        # API JWT FIREWALL
+        # =====================================
+
+        api:
+
+            pattern: ^/api
+
+            stateless: true
+
+            provider: app_user_provider
+
+            jwt: ~
+
+    # =====================================
+    # ACCESS CONTROL
+    # =====================================
+
     access_control:
-        # accès public
-        - { path: ^/api/login, roles: PUBLIC_ACCESS }
-        - { path: ^/api/register, roles: PUBLIC_ACCESS }
-        - { path: ^/api/produits, roles: PUBLIC_ACCESS }
-        - { path: ^/api/categories, roles: PUBLIC_ACCESS }
 
-        # 🔒 admin seulement (exemple)
-        - { path: ^/api/admin, roles: ROLE_ADMIN }
+        # PUBLIC ROUTES
 
-        # autres routes protégées
-        - { path: ^/api, roles: IS_AUTHENTICATED_FULLY }
+        - {
+              path: ^/api/login,
+              roles: PUBLIC_ACCESS
+          }
+
+        - {
+              path: ^/api/register,
+              roles: PUBLIC_ACCESS
+          }
+
+        - {
+              path: ^/api/forgot-password,
+              roles: PUBLIC_ACCESS
+          }
+
+        - {
+              path: ^/api/reset-password,
+              roles: PUBLIC_ACCESS
+          }
+
+        - {
+              path: ^/api/categories,
+              roles: PUBLIC_ACCESS
+          }
+
+        - {
+              path: ^/api/custom/categories,
+              roles: PUBLIC_ACCESS
+          }
+
+        - {
+              path: ^/api/produits,
+              roles: PUBLIC_ACCESS
+          }
+
+        - {
+              path: ^/api/products,
+              roles: PUBLIC_ACCESS
+          }
+
+        - {
+              path: ^/api/marques,
+              roles: PUBLIC_ACCESS
+          }
+
+        - {
+              path: ^/api/attachments,
+              roles: PUBLIC_ACCESS
+          }
+
+        - {
+              path: ^/api/panier,
+              roles: PUBLIC_ACCESS
+          }
+
+        - {
+              path: ^/api/me,
+              roles: IS_AUTHENTICATED_FULLY
+          }
+
+        # COMMANDES - Clients can create orders, Admin can see all
+
+        - {
+              path: ^/api/commandes$,
+              methods: [POST],
+              roles: PUBLIC_ACCESS
+          }
+
+        - {
+              path: ^/api/commandes,
+              roles: ROLE_ADMIN
+          }
+
+        - {
+              path: ^/api/commandes/\d+$,
+              methods: [GET, PUT, PATCH],
+              roles: PUBLIC_ACCESS
+          }
+
+        # ADMIN ROUTES
+
+        - {
+              path: ^/api/admin,
+              roles: ROLE_ADMIN
+          }
+
+        # AUTHENTICATED API
+
+        - {
+              path: ^/api,
+              roles: IS_AUTHENTICATED_FULLY
+          }

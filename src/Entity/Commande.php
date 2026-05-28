@@ -2,179 +2,398 @@
 
 namespace App\Entity;
 
-use Doctrine\ORM\Mapping as ORM;
+use App\Entity\Utilisateur;
+use App\Entity\LigneCommande;
+use App\Entity\Livraison;
+use App\Repository\CommandeRepository;
+
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
 
-#[ORM\Entity]
+use Doctrine\ORM\Mapping as ORM;
+
+use Symfony\Component\Serializer\Annotation\Groups;
+
+#[ORM\Entity(
+    repositoryClass: CommandeRepository::class
+)]
+
 class Commande
 {
+    // =========================
+    // ID
+    // =========================
+
     #[ORM\Id]
+
     #[ORM\GeneratedValue]
+
     #[ORM\Column]
+
+    #[Groups(['commande:read'])]
     private ?int $id = null;
 
-    #[ORM\Column(type: 'datetime')]
-    private ?\DateTimeInterface $dateCommande = null;
+    // =========================
+    // CLIENT
+    // =========================
 
-    #[ORM\Column(length: 50)]
-    private ?string $statutCommande = null;
+    #[ORM\ManyToOne(
+        targetEntity: Utilisateur::class,
+        inversedBy: 'commandes'
+    )]
 
-    #[ORM\Column(type: 'decimal', precision: 10, scale: 2)]
-    private ?string $montantTotal = null;
+    #[ORM\JoinColumn(
+        nullable: false,
+        onDelete: 'CASCADE'
+    )]
 
-    #[ORM\Column(length: 50)]
-    private ?string $typeCommande = null;
+    #[Groups(['commande:read', 'commande:write'])]
+    private ?Utilisateur $client = null;
 
-    // ✅ CORRECTION IMPORTANTE (unique + auto)
-    #[ORM\Column(length: 100, unique: true)]
-    private ?string $reference = null;
-
-    #[ORM\ManyToOne(inversedBy: 'commandes')]
-    #[ORM\JoinColumn(nullable: false)]
-    private ?Client $client = null;
+    // =========================
+    // LIGNES COMMANDE
+    // =========================
 
     #[ORM\OneToMany(
         mappedBy: 'commande',
         targetEntity: LigneCommande::class,
-        cascade: ['remove'],
+        cascade: ['persist', 'remove'],
         orphanRemoval: true
     )]
-    private Collection $lignesCommande;
 
-    #[ORM\OneToOne(mappedBy: 'commande', cascade: ['remove'])]
-    private ?Paiement $paiement = null;
+    #[Groups(['commande:read', 'commande:write'])]
+    private Collection $ligneCommandes;
 
-    #[ORM\OneToOne(mappedBy: 'commande', cascade: ['remove'])]
+    // =========================
+    // LIVRAISON
+    // =========================
+
+    #[ORM\OneToOne(
+        mappedBy: 'commande',
+        targetEntity: Livraison::class,
+        cascade: ['persist', 'remove']
+    )]
+
+    #[Groups(['commande:read', 'commande:write'])]
     private ?Livraison $livraison = null;
+
+    // =========================
+    // DATE COMMANDE
+    // =========================
+
+    #[ORM\Column(type: 'datetime')]
+
+    #[Groups(['commande:read'])]
+    private ?\DateTimeInterface $dateCommande = null;
+
+    // =========================
+    // STATUT
+    // =========================
+
+    #[ORM\Column(length: 100)]
+
+    #[Groups(['commande:read', 'commande:write'])]
+    private ?string $statutCommande =
+        'En panier';
+
+    // =========================
+    // TOTAL
+    // =========================
+
+    #[ORM\Column(
+        type: 'decimal',
+        precision: 10,
+        scale: 2
+    )]
+
+    #[Groups(['commande:read', 'commande:write'])]
+    private ?string $montantTotal =
+        '0.00';
+
+    // =========================
+    // REFERENCE
+    // =========================
+
+    #[ORM\Column(
+        length: 100,
+        unique: true
+    )]
+
+    #[Groups(['commande:read'])]
+    private ?string $reference = null;
+
+    // =========================
+    // NOTE
+    // =========================
+
+    #[ORM\Column(
+        type: 'text',
+        nullable: true
+    )]
+
+    #[Groups(['commande:read', 'commande:write'])]
+    private ?string $note = null;
+
+    // =========================
+    // CONSTRUCTEUR
+    // =========================
 
     public function __construct()
     {
-        $this->lignesCommande = new ArrayCollection();
-        $this->dateCommande = new \DateTime();
+        $this->ligneCommandes =
+            new ArrayCollection();
 
-        // ✅ valeurs par défaut
-        $this->statutCommande = 'en_attente';
-        $this->typeCommande = 'standard';
-        $this->montantTotal = '0.00';
+        $this->dateCommande =
+            new \DateTime();
 
-        // 🔥 FIX ERREUR DUPLICATE
-        $this->reference = uniqid('CMD_');
+        $this->reference =
+            'CMD-' . time() . '-' . rand(1000, 9999);
+
+        $this->montantTotal =
+            '0.00';
     }
 
-    // ================= BASIC =================
+    // =========================
+    // GET ID
+    // =========================
 
     public function getId(): ?int
     {
         return $this->id;
     }
 
+    // =========================
+    // CLIENT
+    // =========================
+
+    public function getClient(): ?Utilisateur
+    {
+        return $this->client;
+    }
+
+    public function setClient(
+        ?Utilisateur $client
+    ): static {
+
+        $this->client = $client;
+
+        return $this;
+    }
+
+    // =========================
+    // LIGNES COMMANDE
+    // =========================
+
+    public function getLigneCommandes(): Collection
+    {
+        return $this->ligneCommandes;
+    }
+
+    public function addLigneCommande(
+        LigneCommande $ligneCommande
+    ): static {
+
+        if (
+            !$this->ligneCommandes
+                ->contains($ligneCommande)
+        ) {
+
+            $this->ligneCommandes
+                ->add($ligneCommande);
+
+            $ligneCommande
+                ->setCommande($this);
+        }
+
+        return $this;
+    }
+
+    public function removeLigneCommande(
+        LigneCommande $ligneCommande
+    ): static {
+
+        if (
+            $this->ligneCommandes
+                ->removeElement($ligneCommande)
+        ) {
+
+            if (
+                $ligneCommande
+                    ->getCommande() === $this
+            ) {
+
+                $ligneCommande
+                    ->setCommande(null);
+            }
+        }
+
+        return $this;
+    }
+
+    // =========================
+    // LIVRAISON
+    // =========================
+
+    public function getLivraison(): ?Livraison
+    {
+        return $this->livraison;
+    }
+
+    public function setLivraison(
+        ?Livraison $livraison
+    ): static {
+
+        $this->livraison = $livraison;
+
+        return $this;
+    }
+
+    // =========================
+    // DATE COMMANDE
+    // =========================
+
     public function getDateCommande(): ?\DateTimeInterface
     {
         return $this->dateCommande;
     }
 
-    // ================= CLIENT =================
+    public function setDateCommande(
+        \DateTimeInterface $dateCommande
+    ): static {
 
-    public function getClient(): ?Client
-    {
-        return $this->client;
-    }
+        $this->dateCommande =
+            $dateCommande;
 
-    public function setClient(?Client $client): static
-    {
-        $this->client = $client;
         return $this;
     }
 
-    // ================= MONTANT =================
-
-    public function getMontantTotal(): ?string
-    {
-        return $this->montantTotal;
-    }
-
-    public function setMontantTotal($montant): static
-    {
-        $this->montantTotal = (string) $montant;
-        return $this;
-    }
-
-    // ================= STATUT =================
+    // =========================
+    // STATUT
+    // =========================
 
     public function getStatutCommande(): ?string
     {
         return $this->statutCommande;
     }
 
-    public function setStatutCommande(string $statutCommande): static
-    {
-        $this->statutCommande = $statutCommande;
+    public function setStatutCommande(
+        string $statutCommande
+    ): static {
+
+        $this->statutCommande =
+            $statutCommande;
+
         return $this;
     }
 
-    // ================= TYPE =================
+    // =========================
+    // TOTAL
+    // =========================
 
-    public function getTypeCommande(): ?string
+    public function getMontantTotal(): ?string
     {
-        return $this->typeCommande;
+        return $this->montantTotal;
     }
 
-    public function setTypeCommande(string $typeCommande): static
-    {
-        $this->typeCommande = $typeCommande;
+    public function setMontantTotal(
+        string $montantTotal
+    ): static {
+
+        $this->montantTotal =
+            $montantTotal;
+
         return $this;
     }
 
-    // ================= REFERENCE =================
+    // =========================
+    // REFERENCE
+    // =========================
 
     public function getReference(): ?string
     {
         return $this->reference;
     }
 
-    public function setReference(string $reference): static
-    {
-        $this->reference = $reference;
+    public function setReference(
+        string $reference
+    ): static {
+
+        $this->reference =
+            $reference;
+
         return $this;
     }
 
-    // ================= LIGNES =================
+    // =========================
+    // NOTE
+    // =========================
 
-    public function getLignesCommande(): Collection
+    public function getNote(): ?string
     {
-        return $this->lignesCommande;
+        return $this->note;
     }
 
-    public function addLigneCommande(LigneCommande $ligne): static
-    {
-        if (!$this->lignesCommande->contains($ligne)) {
-            $this->lignesCommande->add($ligne);
-            $ligne->setCommande($this);
-        }
+    public function setNote(
+        ?string $note
+    ): static {
+
+        $this->note = $note;
+
         return $this;
     }
 
-    public function removeLigneCommande(LigneCommande $ligne): static
-    {
-        if ($this->lignesCommande->removeElement($ligne)) {
-            if ($ligne->getCommande() === $this) {
-                $ligne->setCommande(null);
-            }
-        }
-        return $this;
-    }
+    // =========================
+    // CALCUL TOTAL
+    // =========================
 
-    // ================= CALCUL =================
-
-    public function calculerTotal(): void
+    public function calculerTotal(): string
     {
         $total = 0;
 
-        foreach ($this->lignesCommande as $ligne) {
-            $total += $ligne->getQuantite() * $ligne->getPrix();
+        foreach (
+            $this->ligneCommandes
+            as $ligneCommande
+        ) {
+
+            if (
+                $ligneCommande->getProduit()
+            ) {
+
+                $total +=
+                    $ligneCommande
+                        ->getQuantite()
+                    *
+                    $ligneCommande
+                        ->getProduit()
+                        ->getPrix();
+            }
         }
 
-        $this->montantTotal = (string) $total;
+        $this->montantTotal =
+            (string) $total;
+
+        return $this->montantTotal;
+    }
+
+    // =========================
+    // VIDER COMMANDE
+    // =========================
+
+    public function viderCommande(): void
+    {
+        foreach (
+            $this->ligneCommandes
+            as $ligneCommande
+        ) {
+
+            $ligneCommande
+                ->setCommande(null);
+        }
+
+        $this->ligneCommandes
+            ->clear();
+
+        $this->montantTotal =
+            '0.00';
     }
 }

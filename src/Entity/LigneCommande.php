@@ -2,108 +2,206 @@
 
 namespace App\Entity;
 
+use App\Repository\LigneCommandeRepository;
 use Doctrine\ORM\Mapping as ORM;
 
-#[ORM\Entity]
+#[ORM\Entity(repositoryClass: LigneCommandeRepository::class)]
 class LigneCommande
 {
+    // =========================
+    // ID
+    // =========================
+
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
     private ?int $id = null;
 
-    #[ORM\ManyToOne(inversedBy: 'lignesCommande')]
-    #[ORM\JoinColumn(nullable: false, onDelete: "CASCADE")]
+    // =========================
+    // COMMANDE
+    // =========================
+
+    #[ORM\ManyToOne(
+        targetEntity: Commande::class,
+        inversedBy: 'ligneCommandes'
+    )]
+
+    #[ORM\JoinColumn(
+        nullable: false,
+        onDelete: "CASCADE"
+    )]
+
     private ?Commande $commande = null;
 
-    #[ORM\ManyToOne]
-    #[ORM\JoinColumn(nullable: false)]
+    // =========================
+    // PRODUIT
+    // =========================
+
+    #[ORM\ManyToOne(
+        targetEntity: Produit::class
+    )]
+
+    #[ORM\JoinColumn(
+        nullable: false
+    )]
+
     private ?Produit $produit = null;
 
-    #[ORM\ManyToOne(inversedBy: 'lignesCommande')]
-    #[ORM\JoinColumn(nullable: true)]
-    private ?Panier $panier = null;
+    // =========================
+    // QUANTITE
+    // =========================
 
     #[ORM\Column]
-    private ?int $quantite = null;
+    private ?int $quantite = 1;
 
-    #[ORM\Column(type: 'decimal', precision: 10, scale: 2)]
-    private ?string $prix = null;
+    // =========================
+    // PRIX UNITAIRE
+    // =========================
 
-    // ================= ID =================
+    #[ORM\Column(
+        type: 'decimal',
+        precision: 10,
+        scale: 2
+    )]
+
+    private ?string $prixUnitaire = '0.00';
+
+    // =========================
+    // SOUS TOTAL
+    // =========================
+
+    #[ORM\Column(
+        type: 'decimal',
+        precision: 10,
+        scale: 2
+    )]
+
+    private ?string $sousTotal = '0.00';
+
+    // =========================
+    // GET ID
+    // =========================
 
     public function getId(): ?int
     {
         return $this->id;
     }
 
-    // ================= COMMANDE =================
+    // =========================
+    // COMMANDE
+    // =========================
 
     public function getCommande(): ?Commande
     {
         return $this->commande;
     }
 
-    public function setCommande(?Commande $commande): static
-    {
+    public function setCommande(
+        ?Commande $commande
+    ): static {
+
         $this->commande = $commande;
+
         return $this;
     }
 
-    // ================= PRODUIT =================
+    // =========================
+    // PRODUIT
+    // =========================
 
     public function getProduit(): ?Produit
     {
         return $this->produit;
     }
 
-    public function setProduit(?Produit $produit): static
-    {
+    public function setProduit(
+        ?Produit $produit
+    ): static {
+
         $this->produit = $produit;
+
+        // Remplir prix automatiquement
+        if ($produit) {
+
+            $this->prixUnitaire =
+                $produit->getPrix();
+
+            $this->calculerSousTotal();
+        }
+
         return $this;
     }
 
-    // ================= QUANTITE =================
+    // =========================
+    // QUANTITE
+    // =========================
 
     public function getQuantite(): ?int
     {
         return $this->quantite;
     }
 
-    public function setQuantite(int $quantite): static
-    {
+    public function setQuantite(
+        int $quantite
+    ): static {
+
         $this->quantite = $quantite;
+
+        $this->calculerSousTotal();
+
         return $this;
     }
 
-    // ================= PRIX =================
+    // =========================
+    // PRIX UNITAIRE
+    // =========================
 
-    public function getPrix(): ?string
+    public function getPrixUnitaire(): ?string
     {
-        return $this->prix;
+        return $this->prixUnitaire;
     }
 
-    public function setPrix($prix): static
-    {
-        $this->prix = (string) $prix;
+    public function setPrixUnitaire(
+        string $prixUnitaire
+    ): static {
+
+        $this->prixUnitaire =
+            $prixUnitaire;
+
+        $this->calculerSousTotal();
+
         return $this;
     }
 
-    public function getPanier(): ?Panier
+    // =========================
+    // SOUS TOTAL
+    // =========================
+
+    public function getSousTotal(): ?string
     {
-        return $this->panier;
+        return $this->sousTotal;
     }
 
-    public function setPanier(?Panier $panier): static
-    {
-        $this->panier = $panier;
+    public function setSousTotal(
+        string $sousTotal
+    ): static {
+
+        $this->sousTotal = $sousTotal;
+
         return $this;
     }
 
-    // ================= BONUS (OPTIONNEL MAIS PRO) =================
+    // =========================
+    // CALCUL SOUS TOTAL
+    // =========================
 
-    public function calculerSousTotal(): string
+    public function calculerSousTotal(): void
     {
-        return (string) ($this->quantite * (float) $this->prix);
+        $this->sousTotal =
+            (string) (
+                $this->quantite
+                *
+                $this->prixUnitaire
+            );
     }
 }

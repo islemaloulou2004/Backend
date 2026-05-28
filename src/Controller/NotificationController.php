@@ -4,134 +4,197 @@ namespace App\Controller;
 
 use App\Entity\Notification;
 use App\Repository\NotificationRepository;
+
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
-use Symfony\Component\HttpFoundation\Request;
-use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
 
 #[Route('/api/notifications')]
 class NotificationController extends AbstractController
 {
-    public function __construct(
-        private NotificationRepository $notificationRepository,
-        private EntityManagerInterface $entityManager
-    ) {}
 
-    #[Route('', methods: ['GET'])]
-    public function index(): JsonResponse
-    {
-        $notifications = $this->notificationRepository->findAll();
+    // =====================================================
+    // GET ALL NOTIFICATIONS
+    // =====================================================
+
+    #[Route(
+        '',
+        methods: ['GET']
+    )]
+
+    public function index(
+        NotificationRepository $notificationRepository
+    ): JsonResponse {
+        $user = $this->getUser();
+        
+        if (!$user) {
+            return $this->json([
+                'data' => [],
+                'total' => 0
+            ]);
+        }
+
+        // Get notifications for the current user or global notifications
+        $notifications = $notificationRepository->createQueryBuilder('n')
+            ->where('n.utilisateur = :user OR n.utilisateur IS NULL')
+            ->andWhere('n.roleCible = :role OR n.roleCible = :all OR n.roleCible IS NULL')
+            ->setParameter('user', $user)
+            ->setParameter('role', in_array('ROLE_ADMIN', $user->getRoles()) ? 'ADMIN' : 'CLIENT')
+            ->setParameter('all', 'TOUS')
+            ->orderBy('n.createdAt', 'DESC')
+            ->getQuery()
+            ->getResult();
+
         $data = [];
 
-        foreach ($notifications as $notification) {
+        foreach ($notifications as $notification)
+        {
             $data[] = [
-                'id' => $notification->getIdNotification(),
-                'type' => $notification->getTypeNotification(), // ✅ corrigé
-                'message' => $notification->getMessage(),
-                'dateEnvoi' => $notification->getDateEnvoi()->format('Y-m-d H:i:s'),
-                'statut' => $notification->getStatutLecture(), // ✅ corrigé
-                'client' => $notification->getClient()?->getId(),
+                'id' => (string)$notification->getId(),
+                'type' => $notification->getTypeNotification() ?? 'system',
+                'notifiable_type' => 'App\\Entity\\Notification',
+                'notifiable_id' => $notification->getId(),
+                'data' => [
+                    'title' => $notification->getTitre() ?? '',
+                    'message' => $notification->getMessage() ?? '',
+                    'type' => $notification->getTypeNotification() ?? 'system'
+                ],
+                'read_at' => $notification->isRead() ? $notification->getUpdatedAt()?->format('Y-m-d H:i:s') : null,
+                'created_at' => $notification->getCreatedAt()?->format('Y-m-d H:i:s'),
+                'updated_at' => $notification->getUpdatedAt()?->format('Y-m-d H:i:s'),
+                'deleted_at' => null
             ];
         }
 
-        return new JsonResponse($data);
-    }
-
-    #[Route('/{id}', methods: ['GET'])]
-    public function show(int $id): JsonResponse
-    {
-        $notification = $this->notificationRepository->find($id);
-
-        if (!$notification) {
-            return new JsonResponse(['error' => 'Notification not found'], 404);
-        }
-
-        return new JsonResponse([
-            'id' => $notification->getIdNotification(),
-            'type' => $notification->getTypeNotification(),
-            'message' => $notification->getMessage(),
-            'dateEnvoi' => $notification->getDateEnvoi()->format('Y-m-d H:i:s'),
-            'statut' => $notification->getStatutLecture(),
-            'client' => $notification->getClient()?->getId(),
+        return $this->json([
+            'data' => $data,
+            'total' => count($data)
         ]);
     }
 
-    #[Route('', methods: ['POST'])]
-    public function create(Request $request): JsonResponse
-    {
-        $data = json_decode($request->getContent(), true);
+    // =====================================================
+    // MARK AS READ
+    // =====================================================
 
-        $notification = new Notification();
-        $notification->setTypeNotification($data['type']); // ✅ corrigé
-        $notification->setMessage($data['message']);
-        $notification->setStatutLecture($data['statut'] ?? 'non_lu'); // ✅ corrigé
+    #[Route('/read/{id}', methods: ['PUT'])]
+    public function markAsRead(
+        int $id,
+        NotificationRepository $notificationRepository,
+        EntityManagerInterface $entityManager
+    ): JsonResponse {
 
-        $this->entityManager->persist($notification);
-        $this->entityManager->flush();
+        $notification =
+            $notificationRepository
+                ->find($id);
 
-        return new JsonResponse([
-            'id' => $notification->getIdNotification(),
-            'message' => 'Notification created'
-        ], 201);
+        if (!$notification)
+        {
+            return $this->json([
+
+                'message' =>
+                    'Notification introuvable'
+
+            ], 404);
+        }
+
+        $notification->setIsRead(true);
+
+        $entityManager->flush();
+
+        return $this->json([
+
+            'message' =>
+                'Notification marquée comme lue'
+
+        ]);
     }
 
-    #[Route('/{id}', methods: ['PUT'])]
-    public function update(int $id, Request $request): JsonResponse
-    {
-        $notification = $this->notificationRepository->find($id);
+    // =====================================================
+    // DELETE NOTIFICATION
+    // =====================================================
 
-        if (!$notification) {
-            return new JsonResponse(['error' => 'Notification not found'], 404);
+    #[Route('/delete/{id}', methods: ['DELETE'])]
+    public function deleteNotification(
+        int $id,
+        NotificationRepository $notificationRepository,
+        EntityManagerInterface $entityManager
+    ): JsonResponse {
+
+        $notification =
+            $notificationRepository
+                ->find($id);
+
+        if (!$notification)
+        {
+            return $this->json([
+
+                'message' =>
+                    'Notification introuvable'
+
+            ], 404);
         }
 
-        $data = json_decode($request->getContent(), true);
+        $entityManager->remove(
+            $notification
+        );
 
-        if (isset($data['type'])) {
-            $notification->setTypeNotification($data['type']); // ✅ corrigé
-        }
+        $entityManager->flush();
 
-        if (isset($data['message'])) {
-            $notification->setMessage($data['message']);
-        }
+        return $this->json([
 
-        if (isset($data['statut'])) {
-            $notification->setStatutLecture($data['statut']); // ✅ corrigé
-        }
+            'message' =>
+                'Notification supprimée avec succès'
 
-        $this->entityManager->flush();
-
-        return new JsonResponse(['message' => 'Notification updated']);
+        ]);
     }
 
-    #[Route('/{id}', methods: ['DELETE'])]
-    public function delete(int $id): JsonResponse
-    {
-        $notification = $this->notificationRepository->find($id);
+    // =====================================================
+    // COUNT UNREAD
+    // =====================================================
 
-        if (!$notification) {
-            return new JsonResponse(['error' => 'Notification not found'], 404);
-        }
+    #[Route('/count-unread', methods: ['GET'])]
+    public function countUnread(
+        NotificationRepository $notificationRepository
+    ): JsonResponse {
 
-        $this->entityManager->remove($notification);
-        $this->entityManager->flush();
+        $count =
+            $notificationRepository
+                ->count(['isRead' => false]);
 
-        return new JsonResponse(['message' => 'Notification deleted']);
+        return $this->json([
+
+            'unread_notifications' =>
+                $count
+
+        ]);
     }
 
-    #[Route('/{id}/mark-read', methods: ['POST'])]
-    public function markAsRead(int $id): JsonResponse
-    {
-        $notification = $this->notificationRepository->find($id);
+    // =====================================================
+    // MARK ALL AS READ
+    // =====================================================
 
-        if (!$notification) {
-            return new JsonResponse(['error' => 'Notification not found'], 404);
+    #[Route('/read-all', methods: ['PUT'])]
+    public function markAllAsRead(
+        NotificationRepository $notificationRepository,
+        EntityManagerInterface $entityManager
+    ): JsonResponse {
+
+        $notifications =
+            $notificationRepository
+                ->findBy(['isRead' => false]);
+
+        foreach ($notifications as $notification) {
+            $notification->setIsRead(true);
         }
 
-        $notification->marquerCommeLue();
-        $this->entityManager->flush();
+        $entityManager->flush();
 
-        return new JsonResponse(['message' => 'Marked as read']);
+        return $this->json([
+
+            'message' =>
+                'Toutes les notifications marquées comme lues'
+
+        ]);
     }
 }

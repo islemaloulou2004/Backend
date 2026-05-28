@@ -8,92 +8,127 @@ use Doctrine\Persistence\ManagerRegistry;
 
 class CommandeRepository extends ServiceEntityRepository
 {
-    public function __construct(ManagerRegistry $registry)
-    {
-        parent::__construct($registry, Commande::class);
+    public function __construct(
+        ManagerRegistry $registry
+    ) {
+        parent::__construct(
+            $registry,
+            Commande::class
+        );
     }
 
-    public function save(Commande $entity, bool $flush = false): void
-    {
-        $this->getEntityManager()->persist($entity);
+    // =========================
+    // COMMANDE PANIER CLIENT
+    // =========================
 
-        if ($flush) {
-            $this->getEntityManager()->flush();
-        }
-    }
+   public function findPanierByClient(
+    mixed $client
+): ?Commande {
 
-    public function remove(Commande $entity, bool $flush = false): void
-    {
-        $this->getEntityManager()->remove($entity);
-
-        if ($flush) {
-            $this->getEntityManager()->flush();
-        }
-    }
-
-    public function findByClient(int $clientId): array
-    {
         return $this->createQueryBuilder('c')
-            ->andWhere('c.client = :clientId')
-            ->setParameter('clientId', $clientId)
-            ->getQuery()
-            ->getResult();
-    }
 
-    public function findByStatus(string $status): array
-    {
-        return $this->createQueryBuilder('c')
-            ->andWhere('c.statutCommande = :status')
-            ->setParameter('status', $status)
-            ->getQuery()
-            ->getResult();
-    }
+            ->andWhere(
+                'c.client = :client'
+            )
 
-    public function findByDateRange(\DateTimeInterface $startDate, \DateTimeInterface $endDate): array
-    {
-        return $this->createQueryBuilder('c')
-            ->andWhere('c.dateCommande BETWEEN :startDate AND :endDate')
-            ->setParameter('startDate', $startDate)
-            ->setParameter('endDate', $endDate)
-            ->getQuery()
-            ->getResult();
-    }
+            ->andWhere(
+                'c.statutCommande = :statut'
+            )
 
-    public function findByReference(string $reference): ?Commande
-    {
-        return $this->createQueryBuilder('c')
-            ->andWhere('c.reference = :reference')
-            ->setParameter('reference', $reference)
+            ->setParameter(
+                'client',
+                $client
+            )
+
+            ->setParameter(
+                'statut',
+                'En panier'
+            )
+
             ->getQuery()
+
             ->getOneOrNullResult();
     }
 
-    public function findByType(string $type): array
+    // =========================
+    // COMMANDES VALIDÉES
+    // =========================
+
+    public function findCommandesValidees()
     {
         return $this->createQueryBuilder('c')
-            ->andWhere('c.typeCommande = :type')
-            ->setParameter('type', $type)
+
+            ->andWhere(
+                'c.statutCommande = :statut'
+            )
+
+            ->setParameter(
+                'statut',
+                'Validée'
+            )
+
+            ->orderBy(
+                'c.dateCommande',
+                'DESC'
+            )
+
             ->getQuery()
+
             ->getResult();
     }
 
-    public function findWithOrderItems(): array
-    {
+    // =========================
+    // COMMANDES CLIENT
+    // =========================
+
+ public function findByClient(
+    mixed $client
+): array {
+
         return $this->createQueryBuilder('c')
-            ->leftJoin('c.orderItems', 'oi')
-            ->addSelect('oi')
+
+            ->andWhere(
+                'c.client = :client'
+            )
+
+            ->setParameter(
+                'client',
+                $client
+            )
+
+            ->orderBy(
+                'c.dateCommande',
+                'DESC'
+            )
+
             ->getQuery()
+
             ->getResult();
     }
 
-    public function findWithPaymentAndDelivery(): array
+    // =========================
+    // TOTAL COMMANDES
+    // =========================
+
+    public function getTotalMontantValide()
     {
         return $this->createQueryBuilder('c')
-            ->leftJoin('c.payment', 'p')
-            ->leftJoin('c.delivery', 'd')
-            ->addSelect('p')
-            ->addSelect('d')
+
+            ->select(
+                'SUM(c.montantTotal)'
+            )
+
+            ->andWhere(
+                'c.statutCommande = :statut'
+            )
+
+            ->setParameter(
+                'statut',
+                'Validée'
+            )
+
             ->getQuery()
-            ->getResult();
+
+            ->getSingleScalarResult();
     }
 }

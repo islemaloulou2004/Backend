@@ -2,125 +2,292 @@
 
 namespace App\Controller;
 
-use App\Entity\Panier;
-use App\Entity\LignePanier;
-use App\Repository\PanierRepository;
+use App\Entity\Commande;
+use App\Entity\LigneCommande;
+use App\Repository\CommandeRepository;
 use App\Repository\ProduitRepository;
-use App\Repository\ClientRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Routing\Attribute\Route;
 
-#[Route('/api/paniers')]
+#[Route('/api/panier')]
 class PanierController extends AbstractController
 {
-    // ✅ CREATE PANIER
-    #[Route('', methods: ['POST'])]
-    public function create(
+    #[Route('', methods: ['GET'], name: 'app_panier_get')]
+    public function getPanier(CommandeRepository $repo): JsonResponse
+    {
+        try {
+            $user = $this->getUser();
+
+            if (!$user) {
+                return $this->json([
+                    'items' => [],
+                    'total' => 0,
+                    'is_digital_only' => false
+                ]);
+            }
+
+            $panier = $repo->findOneBy([
+                'client' => $user,
+                'statutCommande' => 'En panier'
+            ]);
+
+            if (!$panier) {
+                return $this->json([
+                    'items' => [],
+                    'total' => 0,
+                    'is_digital_only' => false
+                ]);
+            }
+
+            $items = [];
+            $isDigitalOnly = true;
+
+            foreach ($panier->getLigneCommandes() as $ligne) {
+                if ($ligne->getProduit()) {
+                    $items[] = [
+                        'id' => $ligne->getId(),
+                        'product_id' => $ligne->getProduit()->getId(),
+                        'quantity' => $ligne->getQuantite(),
+                        'sub_total' => (float) $ligne->getPrixUnitaire() * $ligne->getQuantite(),
+                        'product' => [
+                            'id' => $ligne->getProduit()->getId(),
+                            'name' => $ligne->getProduit()->getNom(),
+                            'price' => (float) $ligne->getProduit()->getPrix(),
+                            'sale_price' => (float) $ligne->getProduit()->getPrix(),
+                            'product_thumbnail' => [
+                                'original_url' => $ligne->getProduit()->getImageUrl()
+                            ],
+                            'slug' => $ligne->getProduit()->getSlug(),
+                            'quantity' => $ligne->getProduit()->getStock(),
+                            'product_type' => $ligne->getProduit()->getType() === 'digital' ? 'digital' : 'physical'
+                        ],
+                        'variation' => null,
+                        'variation_id' => null,
+                        'wholesale_price' => null
+                    ];
+
+                    if ($ligne->getProduit()->getType() !== 'digital') {
+                        $isDigitalOnly = false;
+                    }
+                }
+            }
+
+            return $this->json([
+                'items' => $items,
+                'total' => (float) $panier->getMontantTotal(),
+                'is_digital_only' => $isDigitalOnly,
+                'panierId' => $panier->getId()
+            ]);
+        } catch (\Exception $e) {
+            return $this->json([
+                'error' => 'Error fetching cart: ' . $e->getMessage(),
+                'trace' => $e->getTraceAsString()
+            ], 500);
+        }
+    }
+
+    #[Route('', methods: ['POST'], name: 'app_panier_add')]
+    public function addToPanier(
         Request $request,
+        CommandeRepository $repo,
         EntityManagerInterface $em,
-        ClientRepository $clientRepository
+        ProduitRepository $produitRepository
     ): JsonResponse {
+        $user = $this->getUser();
+
+        if (!$user) {
+            return $this->json(['error' => 'User not authenticated'], 401);
+        }
 
         $data = json_decode($request->getContent(), true);
 
-        if (!isset($data['clientId'])) {
-            return $this->json(['error' => 'clientId manquant'], 400);
+        if (!isset($data['product_id'])) {
+            return $this->json(['error' => 'Product ID is required'], 400);
         }
 
-        $client = $clientRepository->find($data['clientId']);
+        $panier = $repo->findOneBy([
+            'client' => $user,
+            'statutCommande' => 'En panier'
+        ]);
 
-        if (!$client) {
-            return $this->json(['error' => 'Client non trouvé'], 404);
+        if (!$panier) {
+            $panier = new Commande();
+            $panier->setClient($user);
+            $panier->setStatutCommande('En panier');
+            $em->persist($panier);
         }
 
-        $panier = new Panier();
-        $panier->setClient($client);
+        $produit = $produitRepository->find($data['product_id']);
 
-        $em->persist($panier);
+        if (!$produit) {
+            return $this->json(['error' => 'Product not found'], 404);
+        }
+
+        $quantite = $data['quantity'] ?? 1;
+
+        $existingLigne = null;
+        foreach ($panier->getLigneCommandes() as $ligne) {
+            if ($ligne->getProduit()->getId() === $produit->getId()) {
+                $existingLigne = $ligne;
+                break;
+            }
+        }
+
+        if ($existingLigne) {
+            $existingLigne->setQuantite($existingLigne->getQuantite() + $quantite);
+            $existingLigne->setPrixUnitaire($produit->getPrix());
+        } else {
+            $ligne = new LigneCommande();
+            $ligne->setCommande($panier);
+            $ligne->setProduit($produit);
+            $ligne->setQuantite($quantite);
+            $ligne->setPrixUnitaire($produit->getPrix());
+            $em->persist($ligne);
+        }
+
+        $total = 0;
+        foreach ($panier->getLigneCommandes() as $ligne) {
+            $total += $ligne->getPrixUnitaire() * $ligne->getQuantite();
+        }
+        $panier->setMontantTotal((string)$total);
+
         $em->flush();
 
         return $this->json([
-            'message' => 'Panier créé',
-            'id' => $panier->getId()
-        ], 201);
-    }
-
-    // ✅ GET PANIER (SHOW)
-    #[Route('/{id}', methods: ['GET'])]
-    public function show(int $id, PanierRepository $repo): JsonResponse
-    {
-        $panier = $repo->find($id);
-
-        if (!$panier) {
-            return $this->json(['error' => 'Panier non trouvé'], 404);
-        }
-
-        $produits = [];
-
-        foreach ($panier->getLignePaniers() as $ligne) {
-            $produits[] = [
-                'produitId' => $ligne->getProduit()->getId(),
-                'produitNom' => $ligne->getProduit()->getNom(),
-                'quantite' => $ligne->getQuantite(),
-                'prix' => $ligne->getProduit()->getPrix(),
-                'total' => $ligne->getQuantite() * $ligne->getProduit()->getPrix()
-            ];
-        }
-
-        return $this->json([
-            'id' => $panier->getId(),
-            'clientId' => $panier->getClient()?->getId(),
-            'total' => $panier->getTotal(),
-            'produits' => $produits
+            'message' => 'Product added to cart',
+            'total' => (float) $panier->getMontantTotal()
         ]);
     }
 
-    // ✅ ADD PRODUIT AU PANIER
-    #[Route('/{id}/produits', methods: ['POST'])]
-    public function addProduit(
-        int $id,
+    #[Route('/sync', methods: ['POST'], name: 'app_panier_sync')]
+    public function syncPanier(
         Request $request,
-        PanierRepository $panierRepository,
-        ProduitRepository $produitRepository,
-        EntityManagerInterface $em
+        CommandeRepository $repo,
+        EntityManagerInterface $em,
+        ProduitRepository $produitRepository
     ): JsonResponse {
+        $user = $this->getUser();
 
-        $panier = $panierRepository->find($id);
-
-        if (!$panier) {
-            return $this->json(['error' => 'Panier non trouvé'], 404);
+        if (!$user) {
+            return $this->json(['error' => 'User not authenticated'], 401);
         }
 
         $data = json_decode($request->getContent(), true);
 
-        if (!isset($data['produitId']) || !isset($data['quantite'])) {
-            return $this->json(['error' => 'produitId ou quantite manquant'], 400);
+        if (!isset($data['items']) || !is_array($data['items'])) {
+            return $this->json(['error' => 'Items array is required'], 400);
         }
 
-        $produit = $produitRepository->find($data['produitId']);
+        $panier = $repo->findOneBy([
+            'client' => $user,
+            'statutCommande' => 'En panier'
+        ]);
 
-        if (!$produit) {
-            return $this->json(['error' => 'Produit non trouvé'], 404);
+        if (!$panier) {
+            $panier = new Commande();
+            $panier->setClient($user);
+            $panier->setStatutCommande('En panier');
+            $em->persist($panier);
         }
 
-        $ligne = new LignePanier();
-        $ligne->setPanier($panier);
-        $ligne->setProduit($produit);
-        $ligne->setQuantite($data['quantite']);
+        foreach ($data['items'] as $item) {
+            if (!isset($item['product_id'])) {
+                continue;
+            }
 
-        $em->persist($ligne);
+            $produit = $produitRepository->find($item['product_id']);
 
-        $panier->addLignePanier($ligne);
-        $panier->calculerTotal();
+            if (!$produit) {
+                continue;
+            }
+
+            $quantite = $item['quantity'] ?? 1;
+
+            $existingLigne = null;
+            foreach ($panier->getLigneCommandes() as $ligne) {
+                if ($ligne->getProduit()->getId() === $produit->getId()) {
+                    $existingLigne = $ligne;
+                    break;
+                }
+            }
+
+            if ($existingLigne) {
+                $existingLigne->setQuantite($existingLigne->getQuantite() + $quantite);
+                $existingLigne->setPrixUnitaire($produit->getPrix());
+            } else {
+                $ligne = new LigneCommande();
+                $ligne->setCommande($panier);
+                $ligne->setProduit($produit);
+                $ligne->setQuantite($quantite);
+                $ligne->setPrixUnitaire($produit->getPrix());
+                $em->persist($ligne);
+            }
+        }
+
+        $total = 0;
+        foreach ($panier->getLigneCommandes() as $ligne) {
+            $total += $ligne->getPrixUnitaire() * $ligne->getQuantite();
+        }
+        $panier->setMontantTotal((string)$total);
 
         $em->flush();
 
         return $this->json([
-            'message' => 'Produit ajouté',
-            'total' => $panier->getTotal()
+            'message' => 'Cart synced successfully',
+            'total' => (float) $panier->getMontantTotal()
+        ]);
+    }
+
+    #[Route('/{id}', methods: ['DELETE'], name: 'app_panier_delete')]
+    public function deleteFromPanier(
+        int $id,
+        CommandeRepository $repo,
+        EntityManagerInterface $em
+    ): JsonResponse {
+        $user = $this->getUser();
+
+        if (!$user) {
+            return $this->json(['error' => 'User not authenticated'], 401);
+        }
+
+        $panier = $repo->findOneBy([
+            'client' => $user,
+            'statutCommande' => 'En panier'
+        ]);
+
+        if (!$panier) {
+            return $this->json(['error' => 'Cart not found'], 404);
+        }
+
+        $ligneToDelete = null;
+        foreach ($panier->getLigneCommandes() as $ligne) {
+            if ($ligne->getId() === $id) {
+                $ligneToDelete = $ligne;
+                break;
+            }
+        }
+
+        if (!$ligneToDelete) {
+            return $this->json(['error' => 'Item not found in cart'], 404);
+        }
+
+        $panier->removeLigneCommande($ligneToDelete);
+        $em->remove($ligneToDelete);
+
+        $total = 0;
+        foreach ($panier->getLigneCommandes() as $ligne) {
+            $total += $ligne->getPrixUnitaire() * $ligne->getQuantite();
+        }
+        $panier->setMontantTotal((string)$total);
+
+        $em->flush();
+
+        return $this->json([
+            'message' => 'Item removed from cart',
+            'total' => (float) $panier->getMontantTotal()
         ]);
     }
 }

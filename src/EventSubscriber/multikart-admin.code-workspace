@@ -1,0 +1,14 @@
+{
+	"folders": [
+		{
+			"path": "../../../template_clean/multikart-admin"
+		},
+		{
+			"path": "../../../template_clean/multikart-front"
+		},
+		{
+			"path": "../.."
+		}
+	],
+	"settings": {}
+}

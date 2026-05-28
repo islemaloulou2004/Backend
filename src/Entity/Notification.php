@@ -11,45 +11,88 @@ class Notification
     #[ORM\Id]
     #[ORM\GeneratedValue]
     #[ORM\Column]
-    private ?int $idNotification = null;
+    private ?int $id = null;
 
-    #[ORM\Column(type: 'datetime')]
-    private ?\DateTimeInterface $dateEnvoi = null;
+    // Nullable = notification globale possible
+    #[ORM\ManyToOne(targetEntity: Utilisateur::class)]
+    #[ORM\JoinColumn(nullable: true, onDelete: "CASCADE")]
+    private ?Utilisateur $utilisateur = null;
 
+    // Titre notification
     #[ORM\Column(length: 255)]
+    private ?string $titre = null;
+
+    // Message notification
+    #[ORM\Column(type: 'text')]
     private ?string $message = null;
 
-    // ✅ nom clair et cohérent
-    #[ORM\Column(length: 50)]
+    // commande / paiement / systeme ...
+    #[ORM\Column(length: 100)]
     private ?string $typeNotification = null;
 
-    // ✅ statut de lecture
-    #[ORM\Column(length: 20, nullable: true)]
-    private ?string $statutLecture = null;
+    // app / email / sms / push
+    #[ORM\Column(length: 50)]
+    private ?string $canal = 'app';
 
-    #[ORM\ManyToOne(targetEntity: Client::class, inversedBy: 'notifications')]
-    #[ORM\JoinColumn(nullable: false)]
-    private ?Client $client = null;
+    // en_attente / envoye / echoue
+    #[ORM\Column(length: 50)]
+    private ?string $statut = 'en_attente';
+
+    // notification lue
+    #[ORM\Column]
+    private bool $isRead = false;
+
+    // lien frontend
+    #[ORM\Column(length: 255, nullable: true)]
+    private ?string $lien = null;
+
+    // ADMIN / CLIENT / TOUS
+    #[ORM\Column(length: 50)]
+    private ?string $roleCible = null;
+
+    // date création
+    #[ORM\Column]
+    private ?\DateTimeImmutable $createdAt = null;
+
+    // date modification
+    #[ORM\Column(nullable: true)]
+    private ?\DateTimeImmutable $updatedAt = null;
 
     public function __construct()
     {
-        $this->dateEnvoi = new \DateTime();
-        $this->statutLecture = 'non_lu';
+        $this->createdAt = new \DateTimeImmutable();
     }
 
-    public function getIdNotification(): ?int
+    // =========================
+    // GETTERS & SETTERS
+    // =========================
+
+    public function getId(): ?int
     {
-        return $this->idNotification;
+        return $this->id;
     }
 
-    public function getDateEnvoi(): ?\DateTimeInterface
+    public function getUtilisateur(): ?Utilisateur
     {
-        return $this->dateEnvoi;
+        return $this->utilisateur;
     }
 
-    public function setDateEnvoi(\DateTimeInterface $dateEnvoi): static
+    public function setUtilisateur(?Utilisateur $utilisateur): static
     {
-        $this->dateEnvoi = $dateEnvoi;
+        $this->utilisateur = $utilisateur;
+
+        return $this;
+    }
+
+    public function getTitre(): ?string
+    {
+        return $this->titre;
+    }
+
+    public function setTitre(string $titre): static
+    {
+        $this->titre = $titre;
+
         return $this;
     }
 
@@ -61,10 +104,10 @@ class Notification
     public function setMessage(string $message): static
     {
         $this->message = $message;
+
         return $this;
     }
 
-    // ✅ IMPORTANT : nom correct
     public function getTypeNotification(): ?string
     {
         return $this->typeNotification;
@@ -73,45 +116,91 @@ class Notification
     public function setTypeNotification(string $typeNotification): static
     {
         $this->typeNotification = $typeNotification;
+
         return $this;
     }
 
-    // ✅ IMPORTANT : nom correct
-    public function getStatutLecture(): ?string
+    public function getCanal(): ?string
     {
-        return $this->statutLecture;
+        return $this->canal;
     }
 
-    public function setStatutLecture(?string $statutLecture): static
+    public function setCanal(string $canal): static
     {
-        $this->statutLecture = $statutLecture;
+        $this->canal = $canal;
+
         return $this;
     }
 
-    public function getClient(): ?Client
+    public function getStatut(): ?string
     {
-        return $this->client;
+        return $this->statut;
     }
 
-    public function setClient(?Client $client): static
+    public function setStatut(string $statut): static
     {
-        $this->client = $client;
+        $this->statut = $statut;
+
         return $this;
     }
 
-    // 🔥 Méthodes métier utiles
-    public function marquerCommeLue(): void
+    public function isRead(): bool
     {
-        $this->statutLecture = 'lu';
+        return $this->isRead;
     }
 
-    public function marquerCommeNonLue(): void
+    public function setIsRead(bool $isRead): static
     {
-        $this->statutLecture = 'non_lu';
+        $this->isRead = $isRead;
+
+        return $this;
     }
 
-    public function estLue(): bool
+    public function getLien(): ?string
     {
-        return $this->statutLecture === 'lu';
+        return $this->lien;
+    }
+
+    public function setLien(?string $lien): static
+    {
+        $this->lien = $lien;
+
+        return $this;
+    }
+
+    public function getRoleCible(): ?string
+    {
+        return $this->roleCible;
+    }
+
+    public function setRoleCible(string $roleCible): static
+    {
+        $this->roleCible = $roleCible;
+
+        return $this;
+    }
+
+    public function getCreatedAt(): ?\DateTimeImmutable
+    {
+        return $this->createdAt;
+    }
+
+    public function setCreatedAt(\DateTimeImmutable $createdAt): static
+    {
+        $this->createdAt = $createdAt;
+
+        return $this;
+    }
+
+    public function getUpdatedAt(): ?\DateTimeImmutable
+    {
+        return $this->updatedAt;
+    }
+
+    public function setUpdatedAt(?\DateTimeImmutable $updatedAt): static
+    {
+        $this->updatedAt = $updatedAt;
+
+        return $this;
     }
 }

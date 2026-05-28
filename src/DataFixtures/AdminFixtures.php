@@ -2,35 +2,83 @@
 
 namespace App\DataFixtures;
 
-use App\Entity\Utilisateur;
+use App\Entity\Administrateur;
+
 use Doctrine\Bundle\FixturesBundle\Fixture;
+
 use Doctrine\Persistence\ObjectManager;
+
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
 class AdminFixtures extends Fixture
 {
-    private UserPasswordHasherInterface $hasher;
+    private UserPasswordHasherInterface
+        $hasher;
 
-    public function __construct(UserPasswordHasherInterface $hasher)
+    public function __construct(
+        UserPasswordHasherInterface
+        $hasher
+    )
     {
         $this->hasher = $hasher;
     }
 
-    public function load(ObjectManager $manager): void
+    public function load(
+        ObjectManager $manager
+    ): void
     {
-        $admin = new Utilisateur();
 
-        $admin->setEmail('admin@admin.com');
-        $admin->setNom('Admin');
+        $admin =
+            new Administrateur();
 
-        // 🔐 password sécurisé
-        $password = $this->hasher->hashPassword($admin, 'admin123');
-        $admin->setPassword($password);
+        // =====================
+        // INFOS
+        // =====================
 
-        // 🔥 ROLE ADMIN
-        $admin->setRoles(['ROLE_ADMIN']);
+        $admin->setNom(
+            'Admin'
+        );
 
-        $manager->persist($admin);
+        $admin->setPrenom(
+            'Super'
+        );
+
+        $admin->setEmail(
+            'admin@admin.com'
+        );
+
+        $admin->setTelephone(
+            '11111111'
+        );
+
+        $admin->setIsActive(true);
+
+        // =====================
+        // PASSWORD
+        // =====================
+
+        $password =
+
+            $this->hasher
+                ->hashPassword(
+
+                    $admin,
+
+                    'admin123'
+                );
+
+        $admin->setPassword(
+            $password
+        );
+
+        // =====================
+        // SAVE
+        // =====================
+
+        $manager->persist(
+            $admin
+        );
+
         $manager->flush();
     }
 }
